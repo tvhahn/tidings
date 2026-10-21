@@ -38,7 +38,7 @@ services:
       - "8000:8000"  # FastAPI backend
       - "8501:8501"  # dev-eval-harness — Streamlit prompt eval (tailnet-reachable)
     environment:
-      - NODE_OPTIONS=--max-old-space-size=4096
+      - NODE_OPTIONS=--max-old-space-size=4096 --use-openssl-ca
       - CLAUDE_CONFIG_DIR=/home/node/.claude
       - CLAUDE_CODE_NO_FLICKER=1
       - POWERLEVEL9K_DISABLE_GITSTATUS=true

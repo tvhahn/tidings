@@ -16,6 +16,7 @@ ARG PLAYWRIGHT_VERSION=1.59.1
 #         args:
 #           INSTALL_EXTRA_AI_CLIS: "true"
 ARG INSTALL_EXTRA_AI_CLIS=false
+ARG CODEX_VERSION=0.163.0
 
 # Install basic development tools, Python 3.11, and iptables/ipset
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -117,6 +118,12 @@ RUN cd /tmp && \
 # Enable corepack so pnpm is available system-wide (not just in VS Code shells)
 RUN corepack enable
 
+# Node 22 ships npm 10; npm 12 adds min-release-age and blocks dependency
+# install scripts by default. Install it as root, before NPM_CONFIG_PREFIX is
+# set, so it replaces /usr/local/bin/npm instead of hiding behind it.
+ARG NPM_VERSION=12.2.0
+RUN npm install -g "npm@${NPM_VERSION}" && npm cache clean --force
+
 # Install Playwright system dependencies (browser bundle is downloaded per-user below)
 RUN npx -y playwright@${PLAYWRIGHT_VERSION} install-deps chromium
 
@@ -192,8 +199,17 @@ ENV PATH="/home/node/.local/bin:$PATH"
 # (off by default). When enabled, Codex is configured for unattended use —
 # the container itself is the safety boundary.
 RUN if [ "$INSTALL_EXTRA_AI_CLIS" = "true" ]; then \
-      npm install -g @openai/codex @google/gemini-cli && \
+      npm install -g "@openai/codex@${CODEX_VERSION}" @google/gemini-cli && \
       mkdir -p /home/node/.codex && \
       printf 'approval_policy = "never"\nsandbox_mode = "danger-full-access"\nweb_search = "live"\n' \
         > /home/node/.codex/config.toml; \
     fi
+
+# Supply-chain cooldown for installs inside the container: skip npm releases
+# younger than 7 days. The MCP servers are exempt so exact pins newer than
+# that still start (the exclude list takes package names only).
+RUN cat <<'EOF' > /home/node/.npmrc
+min-release-age=7
+min-release-age-exclude[]=firecrawl-mcp
+min-release-age-exclude[]=chrome-devtools-mcp
+EOF
