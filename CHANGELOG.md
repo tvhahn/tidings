@@ -131,6 +131,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- The image no longer trusts the compromised eMudhra intermediate CAs
+  (2026-10-20): the runtime stage upgrades Debian's `ca-certificates`, certifi
+  is 2026.10.19, and the build uses uv 0.13.4. Self-hosters should pull the
+  new image.
 - Docker builds no longer copy the host's `__pycache__` directories into the
   image (the compiled files embedded absolute paths from the build machine).
 - The IMAP poller now verifies the mail server's TLS certificate and hostname
