@@ -206,10 +206,6 @@ RUN if [ "$INSTALL_EXTRA_AI_CLIS" = "true" ]; then \
     fi
 
 # Supply-chain cooldown for installs inside the container: skip npm releases
-# younger than 7 days. The MCP servers are exempt so exact pins newer than
-# that still start (the exclude list takes package names only).
-RUN cat <<'EOF' > /home/node/.npmrc
-min-release-age=7
-min-release-age-exclude[]=firecrawl-mcp
-min-release-age-exclude[]=chrome-devtools-mcp
-EOF
+# younger than 7 days. An exact pin newer than that fails to resolve, under npx
+# too; give such an MCP entry npm_config_min_release_age=0 in its env.
+RUN echo 'min-release-age=7' > /home/node/.npmrc
