@@ -49,6 +49,29 @@ services:
       # `claude-code-config` named volume; the bind mount wins for reads.
       # - ${HOME}/.claude:/home/node/.claude
 
+      # --- Global Claude steering from ~/dotfiles/claude (maintainer) ---
+      # Read-only bind of a host ~/dotfiles/claude folder that holds a
+      # CLAUDE.md, commands/, skills/ and container-link.sh, at the same
+      # absolute path so host symlinks into it resolve in the container.
+      # postCreateCommand runs container-link.sh from it, which links those
+      # files into the claude-code-config volume. Long syntax with
+      # create_host_path: false: if the folder is missing, `up` stops with
+      # "bind source path does not exist" instead of Docker creating an empty
+      # root-owned folder on the host. Also uncomment the DOTFILES_CLAUDE
+      # environment entry below. Do not combine with the host ~/.claude bind
+      # above: container-link.sh will not write into a host folder.
+      # - type: bind
+      #   source: ${HOME}/dotfiles/claude
+      #   target: ${HOME}/dotfiles/claude
+      #   read_only: true
+      #   bind:
+      #     create_host_path: false
+
+    # --- Pairs with the ~/dotfiles/claude steering mount above ---
+    # Tells postCreateCommand where the mount sits inside the container.
+    # environment:
+    #   - DOTFILES_CLAUDE=${HOME}/dotfiles/claude
+
     # --- Always-on daily driver (auto-start + dev servers on boot) ---
     # Uncomment these two lines if you want the devcontainer to survive
     # reboots and auto-start the dev servers (frontend, backend, etc.)
