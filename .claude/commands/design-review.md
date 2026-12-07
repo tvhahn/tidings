@@ -39,40 +39,7 @@ Ground all observations in these concrete design tokens, components, and files.
 
 ### Color Palette (OKLch)
 
-**Light mode (`:root`):**
-
-| Token | OKLch | Role |
-|-------|-------|------|
-| `background` | `oklch(1 0 0)` | Page background (white) |
-| `foreground` | `oklch(0.145 0 0)` | Primary text (near-black) |
-| `card` | `oklch(1 0 0)` | Card/popover backgrounds |
-| `primary` | `oklch(0.205 0 0)` | Buttons, active states |
-| `secondary` | `oklch(0.965 0 0)` | Secondary surfaces |
-| `muted` | `oklch(0.965 0 0)` | Muted backgrounds |
-| `muted-foreground` | `oklch(0.556 0 0)` | Secondary text, placeholders |
-| `border` | `oklch(0.922 0 0)` | Borders, dividers |
-| `destructive` | `oklch(0.577 0.245 27.325)` | Delete actions, error states |
-
-**Dark mode (`.dark`):**
-
-| Token | OKLch | Role |
-|-------|-------|------|
-| `background` | `oklch(0.145 0 0)` | Page background (near-black) |
-| `foreground` | `oklch(0.985 0 0)` | Primary text (near-white) |
-| `card` | `oklch(0.185 0 0)` | Card/popover backgrounds |
-| `primary` | `oklch(0.985 0 0)` | Buttons, active states |
-| `secondary` | `oklch(0.255 0 0)` | Secondary surfaces |
-| `muted-foreground` | `oklch(0.65 0 0)` | Secondary text |
-| `border` | `oklch(0.3 0 0)` | Borders, dividers |
-
-**Status colors (both modes):**
-
-| Token | Role |
-|-------|------|
-| `status-success` / `status-success-muted` | Positive values, deposits |
-| `status-warning` / `status-warning-muted` | Budget alerts, attention items |
-| `status-danger` / `status-danger-muted` | Over-budget, destructive |
-| `status-info` / `status-info-muted` | Informational badges |
+The tokens live in `frontend/src/index.css`: light values in `:root`, dark values in `.dark`, and the Tailwind mapping in `@theme inline`. Read the current values there before citing one — the roles are `background`, `foreground`, `card`, `primary`, `secondary`, `muted`, `muted-foreground`, `border`, `destructive`, plus the `status-success` / `status-warning` / `status-danger` / `status-info` families (each with a `-muted` variant) for deposits, budget attention, over-budget and informational badges.
 
 ### Component Patterns
 
@@ -110,18 +77,7 @@ Ground all observations in these concrete design tokens, components, and files.
 
 ### Pages
 
-| Route | Page | Purpose |
-|-------|------|---------|
-| `/` | `JournalPage.tsx` | Day-grouped transaction journal with AI summaries |
-| `/transactions` | `TransactionsPage.tsx` | Full transaction table with filtering |
-| `/summary` | `SummaryPage.tsx` | Monthly spending summary + charts |
-| `/budgets` | `BudgetPage.tsx` | Budget overview with pace bars |
-| `/budgets/edit` | `BudgetEditPage.tsx` | Budget configuration |
-| `/insights` | `InsightsPage.tsx` | AI spending analysis (SSE streaming) |
-| `/income-statement` | `IncomeStatementPage.tsx` | Yearly income statement |
-| `/search` | `SearchPage.tsx` | Cross-month transaction search + CSV export |
-| `/statements` | `StatementsPage.tsx` | Bank statement upload + import |
-| `/settings` | `SettingsPage.tsx` | App settings (theme, categories, aliases) |
+The routes are declared in `frontend/src/App.tsx`, with page components in `frontend/src/pages/` and the settings sub-pages under `frontend/src/pages/settings/`. Read the route list there for the current set rather than relying on a copy here.
 
 ### Breakpoints
 
@@ -142,7 +98,7 @@ Build the review set from the known routes above:
    - `/budgets` (pace bars + budget data)
    - `/settings` (forms + toggles)
 
-2. **Full page list**: all 10 routes listed in the Pages table above.
+2. **Full page list**: every route declared in `frontend/src/App.tsx`.
 
 ## Phase 2: User Interview
 
@@ -292,7 +248,7 @@ Sort by priority (HIGH first), then by effort (quick first within same priority)
 - **Do not skip visual inspection.** Every observation must be grounded in actual screenshots, not assumptions about the code.
 - **Do not generate generic advice.** Every recommendation must reference a specific design token, component, CSS class, or file path from the architecture reference.
 - **Do not force consensus.** If Maya thinks the spacing is too tight but David thinks it aids scanability, present both views.
-- **Do not hallucinate contrast ratios.** If you claim a contrast ratio, it must be based on the actual OKLch values from the color palette.
+- **Do not hallucinate contrast ratios.** If you claim a contrast ratio, compute it from the OKLch values currently in `frontend/src/index.css`.
 - **Test both themes.** This app supports light, dark, and system modes — review both light and dark at minimum.
 - **Be efficient with screenshots.** Take what you need per the selected depth — don't over-capture on Quick or under-capture on Thorough.
 - **Financial data matters.** Pay extra attention to currency formatting, number alignment, table readability, and status color semantics — these are the core of the app.
