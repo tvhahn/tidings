@@ -273,9 +273,9 @@ fall-through; keep it.
 ## Step 5 — Register in the three places (all in `src/finance/email_pipeline.py`)
 
 All three edits are mandatory and must be done together (a key in `PARSER_KEYS`
-that is missing from the `parsers` dict raises `KeyError` at runtime).
+that is missing from the dict `build_parsers()` returns raises `KeyError` at runtime).
 
-1. **`PARSER_KEYS`** — the module-level tuple at `src/finance/email_pipeline.py:27`.
+1. **`PARSER_KEYS`** — the module-level tuple in `src/finance/email_pipeline.py`.
    Append your institution key. Body-text detection matches with
    `if key in email_body_text`, so the key string **must appear verbatim in the
    captured bodies** (e.g. `"Maple Trust"` appears in the email text):
@@ -283,12 +283,12 @@ that is missing from the `parsers` dict raises `KeyError` at runtime).
    PARSER_KEYS: tuple[str, ...] = ("CIBC", "RBC", "MBNA", "Simplii", "PC Financial", "Maple Trust")
    ```
 
-2. **The `parsers` dict** inside `parse_email_body` (around `:96`) — import the
+2. **The dispatch dict** returned by `build_parsers()` — import the
    class at the top of the file and instantiate it under the same key:
    ```python
    from src.finance.parsers.maple_trust_parser import MapleTrustParser
    # ...
-   parsers = {
+   return {  # inside build_parsers()
        "CIBC": CIBCParser(),
        "RBC": RBCParser(),
        "MBNA": MBNAParser(),
@@ -298,7 +298,7 @@ that is missing from the `parsers` dict raises `KeyError` at runtime).
    }
    ```
 
-3. **`domain_map`** inside `_detect_institution_by_sender` (around `:63`) — add
+3. **`domain_map`** inside `_detect_institution_by_sender` — add
    the sender domain **only if this bank has its own dedicated alert domain**:
    ```python
    domain_map = {
@@ -324,12 +324,12 @@ uses an explicit `PARSERS` list — add your class there so the shared invariant
 run against it, and add a matching body factory (a `BODY_FACTORIES[...]` KeyError
 otherwise) plus any single-word trigger phrases:
 
-- Import the class and append it to `PARSERS` (around `:36`).
-- Add an entry to `BODY_FACTORIES` (around `:86`) whose factory returns a body
+- Import the class and append it to `PARSERS`.
+- Add an entry to `BODY_FACTORIES` whose factory returns a body
   string derived from one of your real fixtures with the amount slotted in, e.g.
   `MapleTrustParser: lambda amount: f"Your purchase of ${amount} at TEST MERCHANT."`
 - If your parser triggers on a common English word, add that literal to
-  `TRIGGER_SUBSTRINGS` (around `:51`) so the no-hallucination test excludes it.
+  `TRIGGER_SUBSTRINGS` so the no-hallucination test excludes it.
 
 **6b. Add the unit test.** Create `tests/unit/test_<bank>_parser.py` (generic
 template — `load_test_data` picks up every JSON in your fixture dir):

@@ -56,8 +56,8 @@ the parser is not done.
 
 - [ ] Institution key appended to `PARSER_KEYS` (and the key string appears
       verbatim in the captured bodies).
-- [ ] Parser imported and instantiated in the `parsers` dict in
-      `parse_email_body`.
+- [ ] Parser imported and instantiated in the dispatch dict returned by
+      `build_parsers()`.
 - [ ] `domain_map` updated **only** for a dedicated sender domain; a
       multi-institution / Interac (`payments.interac.ca`) domain is deliberately
       left out so it falls through to body-text detection.
