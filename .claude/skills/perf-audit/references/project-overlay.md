@@ -51,8 +51,8 @@ TTFB/Server-Timing shows otherwise.
 Shipped and production-verified by `2026-07-01-snappy-navigation` (see its `IMPLEMENTATION_PLAN.md`
 § Implementation status) and `2026-04-20-dashboard-speedup`:
 
-- **`content-visibility` utilities** `.cv-auto` / `.cv-auto-row` (`frontend/src/index.css:384-392`)
-  applied at `DayCard.tsx:121` and `TransactionCard.tsx:189` — cut the month-nav style recalc
+- **`content-visibility` utilities** `.cv-auto` / `.cv-auto-row` (in `frontend/src/index.css`)
+  applied on the root `Card` of `DayCard.tsx` and `TransactionCard.tsx` — cut the month-nav style recalc
   **659 ms/4,984 el → 43 ms/427 el**. The single biggest shipped win; guard, don't touch.
 - **Two-state month split** (`setDisplayMonth` urgent + URL month at transition priority) on
   `JournalPage.tsx` and `TransactionsPage.tsx` — header flips in ~14 ms.
@@ -81,18 +81,18 @@ Shipped and production-verified by `2026-07-01-snappy-navigation` (see its `IMPL
 
 - **Virtualize the monthly Transactions table / Journal day list** — deliberately deferred
   until measurements demand (`TransactionTable.tsx` has an unused `virtualize` path; enabled
-  only on Search). Variable-height DayCards prefer content-visibility.
+  only in the Transactions page's range mode). Variable-height DayCards prefer content-visibility.
 - **View Transitions API** — cosmetic only; deferred until render cost is fixed.
-- **React Compiler** — not enabled; the comment at `TransactionTable.tsx:369` claiming its
+- **React Compiler** — not enabled; the React Compiler comment in `TransactionTable.tsx` claiming its
   skip is stale.
 - Backend Tier 3 (all deferred; backend already fast):
   - 3–5× same-month `query_month` fan-out across `/journal`, `/summary`, `/summary/trend`,
-    `/attention` (`spending_summary_base.py:53-58`) — short-TTL memo candidate.
+    `/attention` (`query_month` callers in `spending_summary_base.py`) — short-TTL memo candidate.
   - `_TRANSACTION_LIST_PROJECTION` not applied on `/transactions`, `/transactions/attention`,
     `/transactions/trash` (`transactions.py`) — pulls full items incl. email bodies.
-  - Small `asyncio.gather` opportunities (`journal.py`, `spending_summary_base.py:67-68`);
-    Semaphore-bound trend fan-out (`summary.py:107`); `date_file_name`-leading SQLite index
-    (`local_db.py:245-246`).
+  - Small `asyncio.gather` opportunities (`journal.py`, `spending_summary_base.py`);
+    Semaphore-bound trend fan-out (`summary.py`); `date_file_name`-leading SQLite index
+    (`local_db.py`).
 
 ## Measured baselines (production preview, minified — re-measure, don't assume)
 

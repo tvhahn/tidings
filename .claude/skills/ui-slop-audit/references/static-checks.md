@@ -151,6 +151,5 @@ node .claude/skills/ui-slop-audit/scripts/slop-grep.mjs frontend/src
 
 There is **no `pnpm slop:check`** and none is required — this is deliberately a plain-`node`
 script (locked decision D2), so it runs unchanged in `make verify-frontend-slop` and CI without a
-pnpm hop. During rollout the Make target uses `--report` (non-blocking); the gate flips to
-`--fail-on=P0` only after the one live P0 (`StatementReview.tsx:962`, a functional sticky-bar
-`backdrop-blur`) is triaged and the tree is P0-clean (locked decision D4).
+pnpm hop. `make verify-frontend` (and so `make verify`) runs it with `--fail-on=P0` as a blocking gate;
+`make verify-frontend-slop` runs the full non-blocking `--report`.
