@@ -89,7 +89,7 @@ Use this template structure:
 ${ARGUMENTS ? `**Task Context:** Focus the handoff on: ${ARGUMENTS}` : "**Task Context:** Analyze the current conversation and recent work to determine the main task being handed off"}
 
 ### File Placement
-- Save the handoff summary in the most relevant spec folder: `.agent-os/specs/[spec-name]/`
+- Save the handoff summary in the most relevant dated spec folder, `docs/specs/YYYY-MM-DD-<slug>/` (local-only; `docs/specs/INDEX.md` is the index — add a line there for a new folder)
 - Name it descriptively: `[task-name]-handoff-summary.md`
 - Reference it using @ symbol for easy access
 

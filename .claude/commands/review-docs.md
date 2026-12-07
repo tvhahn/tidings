@@ -11,7 +11,7 @@ Scan these source locations (in parallel where possible):
 | What | How |
 |------|-----|
 | Unit test files | Glob `tests/unit/test_*.py` |
-| Dev scripts | Glob `dev/cli/*.py` (active tools); also `dev/e2e/*.py`, `dev/spikes/*.py`, `dev/archive/*.py` when relevant |
+| Dev scripts | Glob `dev/cli/*.py` (active tools); also `dev/eval_harness/*.py`, and `dev/archive/*.py` when that gitignored local folder exists |
 | Parser files | Glob `src/finance/parsers/*_parser.py` (exclude `__init__.py`, `parser_base.py`, `etransfer_parser.py`) |
 | Config files | Glob `src/finance/config/*.json` |
 | Category list | Read `src/finance/config/categories.json` — count entries, note the full list |
@@ -34,7 +34,7 @@ Perform each of these checks explicitly:
 
 ### TESTS.md
 1. Compare unit test files on disk vs the **Unit Tests** table — find missing or stale rows
-2. Compare dev scripts on disk vs the **Dev Scripts Reference** table — find missing or stale rows
+2. Compare the scripts on disk vs the **Scripts Reference** section — its table covers `scripts/` (with `scripts/README.md` as the full inventory) and its prose covers `dev/cli/` and `dev/eval_harness/`; find missing or stale entries
 
 ### ARCHITECTURE.md
 3. Compare category count in `categories.json` vs the number stated in the "N predefined categories" text

@@ -53,7 +53,7 @@ Use `AskUserQuestion` to present ambiguous cases to the user. For each ambiguous
 - Current category distribution
 - Your suggested category and reasoning
 
-Constrain answer options to relevant categories from the 38 predefined options. Batch related questions where possible (up to 4 questions per AskUserQuestion call).
+Constrain answer options to relevant categories from the valid category list. Batch related questions where possible (up to 4 questions per AskUserQuestion call).
 
 ## Step 5: Update category_overrides.json
 

@@ -47,7 +47,7 @@ Explore the codebase thoroughly before forming any opinions. Use parallel tool c
 - Read `CLAUDE.md` — project conventions and critical rules
 - Glob `src/finance/config/*.json` — what configuration exists
 - Glob `.claude/commands/*.md` — what automation exists
-- Glob `dev/cli/*.py` — what developer tooling exists (also `dev/e2e/`, `dev/spikes/`, `dev/archive/` for fuller picture)
+- Glob `dev/cli/*.py` — what developer tooling exists (also `dev/eval_harness/`, and `dev/archive/` when that gitignored local folder exists)
 
 ### 1.6 What is Missing
 
