@@ -55,7 +55,7 @@ class ManualResolveRequest(BaseModel):
     company: str = Field(..., min_length=1, description="Merchant/company name")
     category: str | None = Field(None, description="Category (auto-detected from overrides if omitted)")
     transaction_type: TransactionType = Field(
-        "purchase", description="purchase, withdrawal, preauth, e-transfer, or deposit"
+        "purchase", description="purchase, withdrawal, preauth, e-transfer, deposit, or refund"
     )
     institution: str | None = Field(
         None,

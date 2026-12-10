@@ -75,6 +75,17 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Credit-card refunds and merchant credits no longer count as spending. The
+  credit-card alert parsers (CIBC, MBNA, RBC, PC Financial) now recognise the
+  "you received a credit" alert deterministically and store it as a `refund`,
+  which offsets spending in month totals — a purchase followed by its refund
+  now nets to zero instead of both counting as spending. The AI extraction
+  fallback can no longer return `purchase` for an alert that says a credit or
+  refund was received; it is corrected to `refund`. Rows already stored wrong
+  can be re-typed to `refund` through the transaction field editor, and
+  quarantined credit alerts recover as refunds through the parse-failure
+  retry flow.
+
 - A bank alert that arrives twice no longer counts twice. Banks sometimes
   re-send the same alert minutes or hours later, and one email could also be
   stored twice when two copies were processed at the same moment. The repeat is
