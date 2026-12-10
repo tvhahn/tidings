@@ -55,3 +55,50 @@ def test_next_day_repeat_and_other_partitions_are_left_alone() -> None:
         _item("2026.04.20_08.30_c", ForwardedTo="other@example.com"),
     ]
     assert _planned(items) == []
+
+
+def test_other_cardholder_copy_is_reported_as_other_cardholder() -> None:
+    """Per-cardholder copies of one card payment (issue #98) share institution,
+    amount and day but differ in cardholder name and card number, so neither
+    the hash nor the text matches — the rule name must say so."""
+    items = [
+        _item(
+            "2026.04.20_08.57_a",
+            TransactionType="card-payment",
+            Company="MBNA Mastercard",
+            Institution="MBNA",
+            Amount=250.0,
+            Body="A payment of $250.00 was received on your MBNA Mastercard card ending in 1234.",
+        ),
+        _item(
+            "2026.04.20_10.05_b",
+            TransactionType="card-payment",
+            Company="MBNA Mastercard",
+            Institution="MBNA",
+            Amount=250.0,
+            Body="A payment of $250.00 was received on your MBNA Mastercard card ending in 5678.",
+        ),
+    ]
+    assert _planned(items) == [("2026.04.20_10.05_b", "2026.04.20_08.57_a", "other cardholder")]
+
+
+def test_same_amount_card_payment_next_day_is_left_alone() -> None:
+    items = [
+        _item(
+            "2026.04.20_08.57_a",
+            TransactionType="card-payment",
+            Company="MBNA Mastercard",
+            Institution="MBNA",
+            Amount=250.0,
+            Body="A payment of $250.00 was received on your MBNA Mastercard card ending in 1234.",
+        ),
+        _item(
+            "2026.04.21_08.57_b",
+            TransactionType="card-payment",
+            Company="MBNA Mastercard",
+            Institution="MBNA",
+            Amount=250.0,
+            Body="A payment of $250.00 was received on your MBNA Mastercard card ending in 1234.",
+        ),
+    ]
+    assert _planned(items) == []

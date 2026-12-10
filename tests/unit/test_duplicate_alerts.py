@@ -13,6 +13,7 @@ import pytest
 from src.finance.duplicate_alerts import (
     RESEND_WINDOW,
     AlertRow,
+    account_event_key,
     alert_fingerprint,
     alert_row,
     find_duplicate_marks,
@@ -29,6 +30,7 @@ def _row(
     fingerprint: str | None = None,
     deleted: bool = False,
     duplicate_of: str | None = None,
+    account_event: str | None = None,
 ) -> AlertRow:
     return AlertRow(
         date_file_name=key,
@@ -36,6 +38,7 @@ def _row(
         fingerprint=fingerprint,
         deleted=deleted,
         duplicate_of=duplicate_of,
+        account_event=account_event,
     )
 
 
@@ -107,6 +110,116 @@ class TestResend:
         assert find_duplicate_marks("2026.04.20_09.00_b", rows) == {}
 
 
+class TestAccountEvent:
+    """One card payment alerted to every cardholder on the account (issue #98).
+
+    The copies differ in cardholder name and card number, so neither the
+    same-hash nor the same-text rule sees them. The key is institution +
+    amount + type + day: a second copy on the same day is the same account
+    event, while a same-amount payment on another day is a new payment and
+    purchases are never collapsed this way.
+    """
+
+    def test_same_day_copy_marks_the_new_row(self) -> None:
+        rows = [
+            _row("2026.04.20_08.57_a", account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20"),
+            _row("2026.04.20_10.05_b", account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20"),
+        ]
+        assert find_duplicate_marks("2026.04.20_10.05_b", rows) == {"2026.04.20_10.05_b": "2026.04.20_08.57_a"}
+
+    def test_same_amount_payment_on_another_day_is_kept(self) -> None:
+        rows = [
+            _row("2026.04.20_08.57_a", account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20"),
+            _row("2026.04.21_08.57_b", account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.21"),
+        ]
+        assert find_duplicate_marks("2026.04.21_08.57_b", rows) == {}
+
+    def test_different_amount_same_day_is_kept(self) -> None:
+        rows = [
+            _row("2026.04.20_08.57_a", account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20"),
+            _row("2026.04.20_10.05_b", account_event="MBNA\x1f100.00\x1fcard-payment\x1f2026.04.20"),
+        ]
+        assert find_duplicate_marks("2026.04.20_10.05_b", rows) == {}
+
+    def test_same_amount_purchase_same_day_is_kept(self) -> None:
+        """Two cardholders can genuinely spend the same amount on the same day."""
+        rows = [
+            _row("2026.04.20_08.57_a", fingerprint="f"),
+            _row("2026.04.20_10.05_b", fingerprint="g"),
+        ]
+        assert find_duplicate_marks("2026.04.20_10.05_b", rows) == {}
+
+    def test_third_copy_points_at_the_original(self) -> None:
+        rows = [
+            _row("2026.04.20_07.33_a", account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20"),
+            _row(
+                "2026.04.20_09.25_b",
+                account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20",
+                duplicate_of="2026.04.20_07.33_a",
+            ),
+            _row("2026.04.20_10.08_c", account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20"),
+        ]
+        assert find_duplicate_marks("2026.04.20_10.08_c", rows) == {"2026.04.20_10.08_c": "2026.04.20_07.33_a"}
+
+    def test_resend_rule_wins_over_the_account_event_rule(self) -> None:
+        """A byte-identical re-send is marked by the re-send rule, not re-decided."""
+        rows = [
+            _row(
+                "2026.04.20_08.57_a",
+                fingerprint="f",
+                account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20",
+            ),
+            _row(
+                "2026.04.20_09.00_b",
+                fingerprint="f",
+                account_event="MBNA\x1f250.00\x1fcard-payment\x1f2026.04.20",
+            ),
+        ]
+        assert find_duplicate_marks("2026.04.20_09.00_b", rows) == {"2026.04.20_09.00_b": "2026.04.20_08.57_a"}
+
+
+class TestAccountEventKey:
+    def _item(self, **overrides: object) -> dict[str, object]:
+        item: dict[str, object] = {
+            "Body": "A payment of $250.00 was received on your MBNA Mastercard card ending in [XXXX].",
+            "Institution": "MBNA",
+            "Amount": Decimal("250.00"),
+            "Company": "MBNA Mastercard",
+            "TransactionType": "card-payment",
+            "DateFileName": "2026.04.20_08.57_a",
+        }
+        item.update(overrides)
+        return item
+
+    def test_ignores_which_cardholder_was_alerted(self) -> None:
+        first = self._item()
+        second = self._item(Body="A payment of $250.00 was received on your MBNA Mastercard card ending in [YYYY].")
+        assert account_event_key(first) == account_event_key(second)
+
+    def test_amount_type_does_not_matter(self) -> None:
+        assert account_event_key(self._item()) == account_event_key(self._item(Amount=250.0))
+
+    @pytest.mark.parametrize(
+        "change",
+        [{"Amount": Decimal("250.01")}, {"Institution": "CIBC"}, {"TransactionType": "purchase"}],
+    )
+    def test_key_fields_take_part(self, change: dict[str, object]) -> None:
+        assert account_event_key(self._item()) != account_event_key(self._item(**change))
+
+    def test_other_day_is_another_event(self) -> None:
+        assert account_event_key(self._item()) != account_event_key(self._item(DateFileName="2026.04.21_08.57_b"))
+
+    def test_purchases_have_no_account_event(self) -> None:
+        assert account_event_key(self._item(TransactionType="purchase")) is None
+
+    def test_no_body_has_no_account_event(self) -> None:
+        assert account_event_key(self._item(Body="")) is None
+
+    def test_statement_rows_never_take_part(self) -> None:
+        row = alert_row({**self._item(), "StatementSource": "MBNA_Credit"})
+        assert row.account_event is None
+
+
 def test_missing_new_row_marks_nothing() -> None:
     assert find_duplicate_marks("2026.04.20_09.00_b", [_row("2026.04.20_08.57_a", fingerprint="f")]) == {}
 
@@ -145,9 +258,13 @@ class TestFingerprint:
         assert row.fingerprint is None
 
 
-def test_window_bounds_cover_the_window_and_the_whole_minute() -> None:
-    assert window_bounds("2026.04.20_12.29_abc.eml") == ("2026.04.20_06.29", "2026.04.20_12.29~")
+def test_window_bounds_cover_the_window_the_whole_day_and_the_whole_minute() -> None:
+    # The account-event rule compares whole days, so the window reaches back
+    # to the start of the row's day when that is earlier than RESEND_WINDOW.
+    assert window_bounds("2026.04.20_12.29_abc.eml") == ("2026.04.20_00.00", "2026.04.20_12.29~")
     assert "2026.04.20_12.29_zzz" < "2026.04.20_12.29~"
+    # Before 06:00 the six-hour window reaches into the previous day instead.
+    assert window_bounds("2026.04.20_03.00_abc.eml") == ("2026.04.19_21.00", "2026.04.20_03.00~")
 
 
 def test_window_bounds_reject_a_key_without_a_minute() -> None:

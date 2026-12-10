@@ -1,0 +1,8 @@
+{
+    "amount": 250.0,
+    "company": "MBNA Mastercard",
+    "email_filepath": "tests/test_data/mbna/2025.01.15_09.30_aaa111bbb222_mbna_card_payment.txt",
+    "institution": "MBNA",
+    "name": "Demo User",
+    "transaction_type": "card-payment"
+}

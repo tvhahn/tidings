@@ -12,12 +12,15 @@ forced tool call, layered fallbacks, each failure logged.
 """
 
 import logging
+import re
 from typing import Any
 
 from src.finance.ai_client import AIProviderClient
 from src.finance.categorizer import extract_function_call_args
+from src.finance.transaction_types import ALL_TRANSACTION_TYPES, SPENDING_TYPES
 
 __all__ = [
+    "contradicts_money_in",
     "extract_transaction",
     "validate_extraction",
 ]
@@ -29,7 +32,35 @@ logger = logging.getLogger(__name__)
 _STAGE_EXTRACTION_FAILED = "ai_extraction_failed"
 _STAGE_VALIDATION_FAILED = "ai_validation_failed"
 
-_TRANSACTION_TYPES = ["purchase", "withdrawal", "preauth", "e-transfer", "deposit"]
+_TRANSACTION_TYPES = list(ALL_TRANSACTION_TYPES)
+
+_TYPE_GUIDE = (
+    "purchase: money spent at a merchant. withdrawal: cash or funds taken out. "
+    "preauth: a preauthorized or recurring charge. e-transfer: an Interac e-Transfer. "
+    "deposit: money paid into a bank account (pay, transfers in). "
+    "card-payment: a payment received toward a credit card balance."
+)
+
+# Wording that says a payment was received toward a card: that is a transfer
+# paying the card down, never spending (issue #98). Refund/credit wording is
+# the sibling issue's guard and is deliberately not covered here.
+_PAYMENT_RECEIVED_CUES = re.compile(
+    # Stay within one sentence, but let an amount's decimal point through.
+    r"\bpayment\b(?:[^.\n]|\.\d){0,80}?\b(?:received|posted|applied)\b"
+    r"|\b(?:received|posted|applied)\s+(?:your|a)\s+payment\b",
+    re.IGNORECASE,
+)
+
+
+def contradicts_money_in(transaction_type: str, subject: str, body: str) -> bool:
+    """True when a spending type is claimed for an email that says a card payment was received.
+
+    Pure helper. A payment-received alert must never be stored as spending;
+    the extraction is rejected and the email stays in review instead.
+    """
+    if transaction_type not in SPENDING_TYPES:
+        return False
+    return _PAYMENT_RECEIVED_CUES.search(f"{subject}\n{body}") is not None
 
 
 def validate_extraction(amount_str: str, company: str, body: str) -> bool:
@@ -93,7 +124,8 @@ def extract_transaction(
     - ``"ai_extraction_failed"`` — no client, api error, empty completion, or a
       parse error: the model produced nothing usable.
     - ``"ai_validation_failed"`` — the model returned values that failed the
-      verbatim anti-hallucination checks.
+      verbatim anti-hallucination checks, or a spending type for an email that
+      says a card payment was received.
     """
     if api_client is None:
         logger.error("No AI client configured for extraction; cannot recover email")
@@ -125,7 +157,7 @@ def extract_transaction(
                         "transaction_type": {
                             "type": "string",
                             "enum": _TRANSACTION_TYPES,
-                            "description": "the kind of transaction the email describes",
+                            "description": f"the kind of transaction the email describes. {_TYPE_GUIDE}",
                         },
                     },
                     "required": ["amount", "company", "transaction_type"],
@@ -181,6 +213,11 @@ def extract_transaction(
             amount_str,
             company,
         )
+        return None, _STAGE_VALIDATION_FAILED
+
+    # 5) A payment-received email is never spending.
+    if contradicts_money_in(transaction_type, subject, body):
+        logger.error("Extraction typed a card-payment alert as %r; leaving it for review", transaction_type)
         return None, _STAGE_VALIDATION_FAILED
 
     amount = float(amount_str.strip().lstrip("$").replace(",", ""))
