@@ -688,7 +688,14 @@ async def gather_context(
 
     previous = context["previous_month"]
     if previous:
-        for key in ("by_company", "deposits_by_company", "deposit_total", "deposit_count"):
+        for key in (
+            "by_company",
+            "deposits_by_company",
+            "deposit_total",
+            "deposit_count",
+            "refund_total",
+            "refund_count",
+        ):
             previous.pop(key, None)
 
     for summary in context["trend"]:
@@ -698,6 +705,8 @@ async def gather_context(
             "top_categories",
             "deposit_total",
             "deposit_count",
+            "refund_total",
+            "refund_count",
         ):
             summary.pop(key, None)
 

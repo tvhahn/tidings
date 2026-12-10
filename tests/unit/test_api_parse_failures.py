@@ -166,6 +166,7 @@ class TestRetryParseFailureShapes:
 # ---------------------------------------------------------------------------
 
 _RBC_PURCHASE_TXT = "tests/test_data/rbc/2024.10.22_15.45_abc123def456_rbc_purchase.txt"
+_CIBC_CREDIT_TXT = "tests/test_data/cibc/2025.01.14_09.20_abc123def456_cibc_credit.txt"
 
 
 @pytest.fixture
@@ -236,6 +237,48 @@ def test_retry_parses_and_records_transaction(retry_env: dict[str, Any], retry_c
     assert row is not None
     assert row["status"] == "retried"
     assert row["recovered_date_file_name"] == data["date_file_name"]
+
+
+def test_retry_recovers_quarantined_credit_alert_as_refund(retry_env: dict[str, Any], retry_client: TestClient) -> None:
+    """Issue #97 re-type path for rows stored before the fix: a quarantined
+    credit alert (no transaction type) retries through the deterministic
+    parsers and lands as a refund, never as a purchase."""
+    store = retry_env["store"]
+    body = read_file(_CIBC_CREDIT_TXT)
+    email_details = {
+        "from_email": "alerts@cibc.com",
+        "to_email": "user@example.com",
+        "forwarded_to": "user@example.com",
+        "subject": "A credit was applied to your account",
+        "date": "January 14, 2025 09:20 PST",
+        "body": body,
+        "file_name": "cibc_credit.eml",
+        "user_id": "default",
+    }
+    failure_id = store.record_failure(
+        {
+            "email_details": email_details,
+            "email_json": json.dumps(email_details),
+            "detected_institution": "CIBC",
+            "failure_stage": "extraction_empty",
+            "status": "quarantined",
+        }
+    )
+
+    resp = retry_client.post(f"/api/v1/parse-failures/{failure_id}/retry")
+    assert_ok(resp)
+    data = resp.json()
+    assert data["status"] == "created"
+
+    txns = retry_env["db"].scan_all_transactions()
+    match = next((t for t in txns if t.get("Company") == "[MERCHANT]"), None)
+    assert match is not None, txns
+    assert match.get("TransactionType") == "refund"
+    assert float(match.get("Amount")) == 45.67
+
+    row = store.get_failure(failure_id)
+    assert row is not None
+    assert row["status"] == "retried"
 
 
 def test_retry_duplicate_marks_retried(retry_env: dict[str, Any], retry_client: TestClient) -> None:

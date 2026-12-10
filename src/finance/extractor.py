@@ -12,6 +12,7 @@ forced tool call, layered fallbacks, each failure logged.
 """
 
 import logging
+import re
 from typing import Any
 
 from src.finance.ai_client import AIProviderClient
@@ -29,7 +30,30 @@ logger = logging.getLogger(__name__)
 _STAGE_EXTRACTION_FAILED = "ai_extraction_failed"
 _STAGE_VALIDATION_FAILED = "ai_validation_failed"
 
-_TRANSACTION_TYPES = ["purchase", "withdrawal", "preauth", "e-transfer", "deposit"]
+_TRANSACTION_TYPES = ["purchase", "withdrawal", "preauth", "e-transfer", "deposit", "refund"]
+
+# Wording that says the cardholder *received* money back — a merchant credit
+# or refund — as opposed to spending it. Deliberately narrow: a bare "credit"
+# (as in "credit card") does not match, so an ordinary purchase alert is
+# never re-typed by this guard.
+_CREDIT_PATTERNS = (
+    re.compile(r"received a credit", re.IGNORECASE),
+    re.compile(r"\bcredit of\b", re.IGNORECASE),
+    re.compile(r"\brefund(?:ed|s)?\b", re.IGNORECASE),
+    re.compile(r"\bcredited\b", re.IGNORECASE),
+    re.compile(r"\bmerchant credit\b", re.IGNORECASE),
+    re.compile(r"\bcredit (?:to|applied to|posted to)\b", re.IGNORECASE),
+)
+
+
+def _looks_like_credit(body: str) -> bool:
+    """Whether the email body says a credit or refund was received.
+
+    Pure helper — no I/O, deterministic. Used to guard the extraction
+    fallback: a model that labels a credit alert ``purchase`` is corrected
+    to ``refund`` instead of storing wrong-sign money.
+    """
+    return any(pattern.search(body) for pattern in _CREDIT_PATTERNS)
 
 
 def validate_extraction(amount_str: str, company: str, body: str) -> bool:
@@ -125,7 +149,11 @@ def extract_transaction(
                         "transaction_type": {
                             "type": "string",
                             "enum": _TRANSACTION_TYPES,
-                            "description": "the kind of transaction the email describes",
+                            "description": (
+                                "the kind of transaction the email describes; "
+                                'use "refund" when the email says a credit or '
+                                'refund was received, never "purchase" for one'
+                            ),
                         },
                     },
                     "required": ["amount", "company", "transaction_type"],
@@ -137,7 +165,10 @@ def extract_transaction(
     history = [
         {
             "role": "system",
-            "content": "You are an expert at reading bank and credit-card alert emails.",
+            "content": (
+                "You are an expert at reading bank and credit-card alert emails. "
+                "A credit or refund the cardholder received is a refund, never a purchase."
+            ),
         },
         {
             "role": "user",
@@ -182,6 +213,17 @@ def extract_transaction(
             company,
         )
         return None, _STAGE_VALIDATION_FAILED
+
+    # 5) Credit guard: the fallback has labelled every recent credit alert
+    # "purchase". A body that says a credit or refund was received is never
+    # a purchase — correct the type deterministically rather than trusting
+    # the model's label (or failing a recovery that is otherwise valid).
+    if transaction_type == "purchase" and _looks_like_credit(body):
+        logger.warning(
+            "Extraction labelled a credit/refund alert 'purchase'; correcting to 'refund' (company=%r)",
+            company,
+        )
+        transaction_type = "refund"
 
     amount = float(amount_str.strip().lstrip("$").replace(",", ""))
     result = {

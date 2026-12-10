@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 SPENDING_TYPES = {"purchase", "withdrawal", "preauth", "e-transfer"}
 DEPOSIT_TYPES = {"deposit"}
+REFUND_TYPES = {"refund"}
 
 
 class SpendingSummary(SpendingSummaryBase):
