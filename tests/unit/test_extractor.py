@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
-from src.finance.extractor import extract_transaction, validate_extraction
+from src.finance.extractor import contradicts_money_in, extract_transaction, validate_extraction
 
 # ---------------------------------------------------------------------------
 # Helpers to build mock completion objects (copied from the categorization tests)
@@ -84,6 +84,23 @@ class TestExtractTransactionHappyPath:
         assert stage is None
         assert result is not None
         assert result["institution"] == "Other"
+
+    def test_card_payment_extraction_accepted(self) -> None:
+        """The fallback can now return the transfer type for a payment alert."""
+        client = MagicMock()
+        client.chat.return_value = _make_completion(
+            "extract_transaction",
+            {"amount": "250.00", "company": "MBNA Mastercard", "transaction_type": "card-payment"},
+        )
+        body = "A payment of $250.00 was received on your MBNA Mastercard card ending in [XXXX]."
+        result, stage = extract_transaction(client, _email(body, institution="MBNA"))
+        assert stage is None
+        assert result == {
+            "amount": 250.00,
+            "company": "MBNA Mastercard",
+            "transaction_type": "card-payment",
+            "institution": "MBNA",
+        }
 
     def test_amount_is_float(self) -> None:
         client = MagicMock()
@@ -235,6 +252,56 @@ class TestExtractTransactionValidation:
         result, stage = extract_transaction(client, _email(body))
         assert result is None
         assert stage == "ai_validation_failed"
+
+
+# ---------------------------------------------------------------------------
+# extract_transaction — a payment-received email is never spending (issue #98)
+# ---------------------------------------------------------------------------
+
+PAYMENT_BODY = "A payment of $250.00 was received on your MBNA Mastercard card ending in [XXXX]."
+
+
+class TestExtractTransactionPaymentGuard:
+    def test_spending_type_for_payment_received_is_rejected(self) -> None:
+        client = MagicMock()
+        client.chat.return_value = _make_completion(
+            "extract_transaction",
+            {"amount": "250.00", "company": "MBNA Mastercard", "transaction_type": "purchase"},
+        )
+        result, stage = extract_transaction(client, _email(PAYMENT_BODY))
+        assert result is None
+        assert stage == "ai_validation_failed"
+
+    def test_card_payment_type_for_payment_received_is_accepted(self) -> None:
+        client = MagicMock()
+        client.chat.return_value = _make_completion(
+            "extract_transaction",
+            {"amount": "250.00", "company": "MBNA Mastercard", "transaction_type": "card-payment"},
+        )
+        result, stage = extract_transaction(client, _email(PAYMENT_BODY))
+        assert stage is None
+        assert result is not None
+        assert result["transaction_type"] == "card-payment"
+
+
+class TestContradictsMoneyIn:
+    def test_purchase_for_payment_received_contradicts(self) -> None:
+        assert contradicts_money_in("purchase", "MBNA Alert", PAYMENT_BODY) is True
+
+    def test_payment_wording_in_the_subject_counts(self) -> None:
+        assert contradicts_money_in("purchase", "Payment received", "Your card balance is $0.00.") is True
+
+    def test_card_payment_type_never_contradicts(self) -> None:
+        assert contradicts_money_in("card-payment", "MBNA Alert", PAYMENT_BODY) is False
+
+    def test_deposit_type_is_not_guarded(self) -> None:
+        """The guard covers spending types only; a deposit mistyping stays a
+        model problem, not a rejection — the deterministic parser is the fix
+        for the known bank."""
+        assert contradicts_money_in("deposit", "MBNA Alert", PAYMENT_BODY) is False
+
+    def test_ordinary_purchase_does_not_contradict(self) -> None:
+        assert contradicts_money_in("purchase", "MBNA Alert", "A purchase of $10.00 at Acme.") is False
 
 
 # ---------------------------------------------------------------------------

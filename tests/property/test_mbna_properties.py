@@ -1,9 +1,12 @@
 """MBNA-specific property tests.
 
-MBNA only handles credit-card purchases. The ``parse_email`` guard is a
-single substring check (``"purchase of"``), then ``parse_purchase``
-requires ``"A purchase of $<amount>"`` and ``"from <merchant> was made"``
-to populate amount + company. Properties exercise:
+MBNA handles credit-card purchases and card payments (issue #98). The
+``parse_email`` guard is a single substring check (``"purchase of"`` /
+``"payment of"`` + ``"was received"``), then ``parse_purchase`` requires
+``"A purchase of $<amount>"`` and ``"from <merchant> was made"`` to
+populate amount + company, and ``parse_payment`` requires
+``"A payment of $<amount> was received on your MBNA Mastercard card
+ending in <digits>"``. Properties exercise:
 
 1. A well-formed MBNA purchase body round-trips ``amount`` (rendered with
    and without thousand separators), ``company``, and
@@ -11,6 +14,8 @@ to populate amount + company. Properties exercise:
 2. A body that contains the ``"purchase of"`` trigger but lacks the
    specific ``"A purchase of $"`` prefix leaves ``amount`` as ``None`` —
    guards against accidental relaxation of the amount regex.
+3. A well-formed MBNA payment body round-trips ``amount`` and
+   ``transaction_type == "card-payment"``.
 """
 
 from __future__ import annotations
@@ -79,3 +84,29 @@ def test_mbna_trigger_without_A_prefix_leaves_amount_none(amount_cents: int, fil
         f"MBNAParser hallucinated amount={result['amount']!r} from a 'purchase of $X.XX' body "
         f"lacking the required 'A purchase of' prefix"
     )
+
+
+@st.composite
+def _valid_mbna_payment_body(draw: st.DrawFn) -> tuple[str, float]:
+    """Return ``(body, amount)`` — a well-formed payment-received alert."""
+    amount_cents = draw(st.integers(min_value=1, max_value=9_999_999_99))
+    use_commas = draw(st.booleans())
+    dollars = amount_cents // 100
+    cents = amount_cents % 100
+    amount_str = f"{dollars:,}.{cents:02d}" if use_commas and dollars >= 1_000 else f"{dollars}.{cents:02d}"
+    amount = float(f"{dollars}.{cents:02d}")
+    body = (
+        "MBNA Alert\n\n"
+        f"A payment of ${amount_str} was received on your MBNA Mastercard card ending in 9999 on some date.\n"
+    )
+    return body, amount
+
+
+@given(payload=_valid_mbna_payment_body())
+def test_mbna_payment_body_round_trips_core_fields(payload: tuple[str, float]) -> None:
+    body, amount = payload
+    result = MBNAParser().parse_email(body, {})
+    assert result["institution"] == "MBNA"
+    assert result["transaction_type"] == "card-payment"
+    assert result["amount"] == amount
+    assert result["company"] == "MBNA Mastercard"

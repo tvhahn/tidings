@@ -394,6 +394,21 @@ class TestTypeMapping:
         )
         assert len(result.matched) == 1
 
+    def test_deposit_matches_card_payment(self, mock_overrides: MagicMock) -> None:
+        """A credit on the card statement matches the card-payment email row."""
+        db_item = _make_db_item("2026-01-15", 250.0, "MBNA MASTERCARD", "card-payment")
+        summary = _summary_with(db_item)
+
+        txns = [_make_stmt_txn("2026-01-15", 250.0, "deposit")]
+        result = reconcile(
+            txns,
+            ["MBNA Mastercard"],
+            ["MBNA Mastercard"],
+            {"period_start": "2026-01-01", "period_end": "2026-01-31"},
+            summary,
+        )
+        assert len(result.matched) == 1
+
     def test_withdrawal_does_not_match_etransfer(self, mock_overrides: MagicMock) -> None:
         """Withdrawal ≠ e-transfer should become a suspected duplicate, not new."""
         db_item = _make_db_item("2026-01-15", 50.0, "SOMEONE", "e-transfer")

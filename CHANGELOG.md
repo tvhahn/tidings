@@ -75,6 +75,19 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A payment to a shared credit-card account is now recorded once, as a
+  transfer. The bank emails a "payment received" alert to each cardholder,
+  one per card number, and each copy used to become its own transaction —
+  typed `deposit` or `purchase` by the AI fallback, since no parser knew the
+  alert. MBNA payment alerts are now parsed deterministically as
+  `card-payment`: neither spending nor income, so they never touch any total,
+  and they arrive ignored (visible on the Transactions page, restorable, and
+  never in the journal). Per-cardholder copies of one payment — same
+  institution, amount and day — are stored ignored with `DuplicateOf`, the
+  way repeated alerts already were; a same-amount payment on another day is
+  still a separate payment, and same-amount purchases on the same day are
+  never collapsed. The AI fallback can now return `card-payment` too, and
+  rejects a spending type for an email that says a payment was received.
 - A bank alert that arrives twice no longer counts twice. Banks sometimes
   re-send the same alert minutes or hours later, and one email could also be
   stored twice when two copies were processed at the same moment. The repeat is

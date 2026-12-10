@@ -493,6 +493,86 @@ class TestTransactionsDBContract:
         assert stored is not None
         assert not stored.get("Ignored")
 
+    # -- card payments (issue #98) -------------------------------------------
+
+    def _card_payment(self, **overrides: Any) -> dict[str, Any]:
+        base = _seed_txn(
+            date="02/15/2026 09:30 PST",
+            file_name="pay-first.eml",
+            amount=250.00,
+            company="MBNA Mastercard",
+            institution="MBNA",
+            transaction_type="card-payment",
+            name="Alice",
+            body="A payment of $250.00 was received on your MBNA Mastercard card ending in 1234.",
+        )
+        base.update(overrides)
+        return base
+
+    def test_card_payment_arrives_ignored(self, db: Any) -> None:
+        dfn = db.add_transaction(self._card_payment())
+        assert isinstance(dfn, str)
+        stored = db.get_item("user@example.com", dfn)
+        assert stored is not None
+        assert bool(stored.get("Ignored")) is True
+        assert stored.get("DuplicateOf") is None
+
+    def test_second_cardholder_copy_is_stored_ignored_with_duplicate_of(self, db: Any) -> None:
+        original = db.add_transaction(self._card_payment())
+        copy = self._card_payment(
+            date="02/15/2026 10:05 PST",
+            file_name="pay-second.eml",
+            name="Bob",
+            body="A payment of $250.00 was received on your MBNA Mastercard card ending in 5678.",
+        )
+        dfn = db.add_transaction(copy)
+
+        assert isinstance(dfn, str)
+        assert dfn != original
+        assert copy["duplicate_of"] == original
+        assert copy["ignored"] is True
+        stored = db.get_item("user@example.com", dfn)
+        assert stored is not None
+        assert bool(stored.get("Ignored")) is True
+        assert stored.get("DuplicateOf") == original
+        first = db.get_item("user@example.com", original)
+        assert first is not None
+        assert bool(first.get("Ignored")) is True
+        assert first.get("DuplicateOf") is None
+
+    def test_same_amount_card_payment_next_day_is_kept(self, db: Any) -> None:
+        db.add_transaction(self._card_payment())
+        repeat = self._card_payment(date="02/16/2026 09:30 PST", file_name="pay-next-day.eml")
+        dfn = db.add_transaction(repeat)
+
+        assert "duplicate_of" not in repeat
+        stored = db.get_item("user@example.com", dfn)
+        assert stored is not None
+        assert bool(stored.get("Ignored")) is True
+        assert stored.get("DuplicateOf") is None
+
+    def test_same_amount_purchase_same_day_is_kept(self, db: Any) -> None:
+        """Two cardholders spending the same amount on the same day stay two rows.
+
+        The purchases differ in merchant and alert text, so the re-send rule
+        does not fire either — only the account-event rule could collapse
+        them, and it only ever applies to card payments.
+        """
+        db.add_transaction(_seed_txn(date="02/15/2026 09:30 PST", file_name="buy-first.eml", name="Alice"))
+        repeat = _seed_txn(
+            date="02/15/2026 10:05 PST",
+            file_name="buy-second.eml",
+            name="Bob",
+            company="Other Store",
+            body="$42.50 at Other Store",
+        )
+        dfn = db.add_transaction(repeat)
+
+        assert "duplicate_of" not in repeat
+        stored = db.get_item("user@example.com", dfn)
+        assert stored is not None
+        assert not stored.get("Ignored")
+
     def test_racing_writers_leave_one_live_copy(self, db: Any) -> None:
         """Two writers past the pre-write hash check: whichever reconciles marks the later key."""
         first = _seed_txn(file_name="b-copy.eml")
