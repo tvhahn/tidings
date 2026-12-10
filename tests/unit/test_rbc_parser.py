@@ -60,6 +60,8 @@ def test_parse_email(
         result = parser.parse_purchase(email_body)
     elif expected_transaction_type == "withdrawal":
         result = parser.parse_withdrawal(email_body)
+    elif expected_transaction_type == "refund":
+        result = parser.parse_credit(email_body)
     else:
         result = {}
 

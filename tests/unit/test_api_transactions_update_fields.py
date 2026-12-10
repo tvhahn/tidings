@@ -104,9 +104,31 @@ class TestUpdateFields:
     def test_invalid_transaction_type_rejected(self, api_client):
         resp = api_client.put(
             "/api/v1/transactions/user%40example.com/2026.02.15_10.30_test.eml/fields",
-            json={"transaction_type": "refund"},
+            json={"transaction_type": "bogus"},
         )
         assert_problem(resp, 422)
+
+    @pytest.mark.parametrize("mock_run_sync", ["transactions"], indirect=True)
+    def test_retype_purchase_to_refund_accepted(self, mock_run_sync: AsyncMock, api_client) -> None:
+        """Issue #97 re-type path for rows already stored wrong: a purchase
+        the AI fallback mislabelled can be re-typed to "refund" through the
+        existing field-edit endpoint (no separate script)."""
+        mock_run_sync.return_value = {
+            "old_company": "Test Store",
+            "old_amount": 45.67,
+            "old_transaction_type": "purchase",
+            "old_category": "groceries",
+        }
+
+        resp = api_client.put(
+            "/api/v1/transactions/user%40example.com/2026.02.15_10.30_test.eml/fields",
+            json={"transaction_type": "refund"},
+        )
+        assert_ok(resp)
+
+        data = resp.json()
+        assert data["transaction_type"] == "refund"
+        assert data["old_values"]["transaction_type"] == "purchase"
 
     def test_empty_request_rejected(self, api_client):
         resp = api_client.put(

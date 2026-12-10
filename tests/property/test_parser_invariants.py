@@ -73,6 +73,8 @@ TRIGGER_SUBSTRINGS: tuple[str, ...] = (
     "deposited",
     "preauthorized",
     "Merchant:",
+    "received a credit",
+    "credit of",
 )
 
 

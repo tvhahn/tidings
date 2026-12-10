@@ -42,6 +42,40 @@ class RBCParser(TransactionParser):
         logger.info("Parsed purchase transaction: %s", transaction)
         return transaction
 
+    def parse_credit(self, email_body_text: str) -> dict[str, Any]:
+        logger.debug("Starting to parse credit.")
+        # Mirror of the purchase alert: "a credit of $XX.XX was made on your
+        # RBC Royal Bank credit card account ... towards [MERCHANT]." A
+        # merchant credit is money back, so it is typed "refund", never
+        # "purchase".
+        amount_pattern = rf"credit of \$({AMOUNT_PATTERN})"
+        company_pattern = r"towards (.+?)\."
+        amount_match = re.search(amount_pattern, email_body_text)
+        company_match = re.search(company_pattern, email_body_text)
+
+        if amount_match:
+            logger.debug("Amount found: %s", amount_match.group(1))
+        if company_match:
+            logger.debug("Company found: %s", company_match.group(1))
+
+        amount = amount_match.group(1) if amount_match else None
+        company = company_match.group(1) if company_match else None
+        name = None
+        for fragment, mapped_name in get_card_name_mappings().get("RBC", {}).items():
+            if fragment in email_body_text:
+                name = mapped_name
+                break
+
+        transaction = {
+            "name": name,
+            "amount": parse_amount(amount),
+            "company": company,
+            "transaction_type": "refund",
+        }
+
+        logger.info("Parsed credit transaction: %s", transaction)
+        return transaction
+
     def parse_withdrawal(self, email_body_text: str) -> dict[str, Any]:
         logger.debug("Starting to parse withdrawal.")
         amount_pattern = rf"withdrawal of \$({AMOUNT_PATTERN})"
@@ -61,7 +95,9 @@ class RBCParser(TransactionParser):
         return transaction
 
     def parse_email(self, email_body_text: str, email_details: dict[str, Any]) -> dict[str, Any]:
-        if "purchase of" in email_body_text:
+        if "credit of" in email_body_text:
+            parsed_data = self.parse_credit(email_body_text)
+        elif "purchase of" in email_body_text:
             parsed_data = self.parse_purchase(email_body_text)
         elif "withdrawal of" in email_body_text:
             parsed_data = self.parse_withdrawal(email_body_text)

@@ -3273,10 +3273,10 @@ Interac e-transfers are intentionally omitted from the domain map because multip
 
 | Parser | Transaction Types | Detection Method |
 |--------|------------------|-----------------|
-| **RBC** | purchase, withdrawal, e-transfer | Sender domain or body text |
-| **CIBC** | purchase, preauth payment | Sender domain or body text |
-| **MBNA** | purchase | Sender domain or body text |
-| **PC Financial** | purchase | Sender domain or body text |
+| **RBC** | purchase, withdrawal, e-transfer, refund | Sender domain or body text |
+| **CIBC** | purchase, preauth payment, refund | Sender domain or body text |
+| **MBNA** | purchase, refund | Sender domain or body text |
+| **PC Financial** | purchase, refund | Sender domain or body text |
 | **Simplii** | e-transfer | Body text only (uses Interac sender) |
 
 The shared `etransfer_parser.py:parse_e_transfer()` function handles e-transfer parsing for both RBC and Simplii.
@@ -3304,7 +3304,7 @@ The shared `etransfer_parser.py:parse_e_transfer()` function handles e-transfer 
 | `Institution` | String | | e.g., "RBC", "CIBC" |
 | `Amount` | Decimal | | Transaction amount (stored as DynamoDB Decimal) |
 | `Company` | String | | Merchant or recipient name |
-| `TransactionType` | String | | "purchase", "withdrawal", "preauth", "e-transfer" |
+| `TransactionType` | String | | "purchase", "withdrawal", "preauth", "e-transfer", "deposit", "refund" |
 | `Category` | String | | Lowercased category from OpenAI (e.g., "groceries") |
 | `Name` | String | | Cardholder first name |
 | `Date` | String | | Timestamp in the configured `timezone` (`src/finance/app_timezone.py`, default Pacific), formatted `MM/DD/YYYY HH:MM ZZZ` where `ZZZ` is that zone's abbreviation (e.g. `PDT`/`PST`) |
@@ -3492,7 +3492,7 @@ The `spending_summary.py:SpendingSummary` class generates monthly spending repor
 
 `query_month(year_month)` queries all transactions for a given `YYYY-MM` month by scanning each `ForwardedTo` partition with a `begins_with` filter on the `DateFileName` sort key prefix. Results are aggregated across all partitions.
 
-`aggregate(items)` splits transactions into spending types (purchase, withdrawal, preauth) and deposit types (e-transfer), then computes totals, counts, breakdowns by category and company, and top categories.
+`aggregate(items)` splits transactions into spending types (purchase, withdrawal, preauth, e-transfer), deposit types (deposit), and refunds — a refund subtracts its amount from total spending (and from the by-category / by-company nets), so a purchase followed by its refund nets to zero — then computes totals, counts, breakdowns by category and company, and top categories.
 
 `get_summary_with_comparison(year_month)` fetches the current and previous month summaries and calculates month-over-month deltas for total spending and category-level changes.
 
@@ -3613,7 +3613,7 @@ Description cleanup (`clean_statement_description()`) strips known prefixes like
 3. **Tier 3 (Fuzzy):** Date ±2 days + same amount + compatible type → flagged as ambiguous
 4. **Tier 4 (New):** No match found → offered for import with a category suggested by the shared tiered resolver (exact / normalized / alias, then embedding similarity), so the review screen shows what the import will write
 
-Type mapping: statement `withdrawal` matches DB `purchase`, `withdrawal`, `preauth`; statement `deposit` matches DB `e-transfer`, `deposit`. A direction filter (`_same_direction()`) rejects cross-type matches when transactions flow in opposite directions. Used-key tracking prevents double-matching.
+Type mapping: statement `withdrawal` matches DB `purchase`, `withdrawal`, `preauth`; statement `deposit` matches DB `e-transfer`, `deposit`, `refund`. A direction filter (`_same_direction()`) rejects cross-type matches when transactions flow in opposite directions. Used-key tracking prevents double-matching.
 
 ### Statement-specific DynamoDB fields
 
