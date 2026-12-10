@@ -3976,11 +3976,11 @@ export interface components {
             institution?: string | null;
             /**
              * Transaction Type
-             * @description purchase, withdrawal, preauth, e-transfer, or deposit
+             * @description purchase, withdrawal, preauth, e-transfer, deposit, or refund (money back from a merchant; subtracts from spending)
              * @default purchase
              * @enum {string}
              */
-            transaction_type: "purchase" | "withdrawal" | "preauth" | "e-transfer" | "deposit";
+            transaction_type: "purchase" | "withdrawal" | "preauth" | "e-transfer" | "deposit" | "refund";
         };
         /** ManualResolveResponse */
         ManualResolveResponse: {
@@ -4025,11 +4025,11 @@ export interface components {
             name?: string | null;
             /**
              * Transaction Type
-             * @description purchase, withdrawal, preauth, e-transfer, or deposit
+             * @description purchase, withdrawal, preauth, e-transfer, deposit, or refund (money back from a merchant; subtracts from spending)
              * @default purchase
              * @enum {string}
              */
-            transaction_type: "purchase" | "withdrawal" | "preauth" | "e-transfer" | "deposit";
+            transaction_type: "purchase" | "withdrawal" | "preauth" | "e-transfer" | "deposit" | "refund";
         };
         /** ManualTransactionResponse */
         ManualTransactionResponse: {
@@ -5693,7 +5693,7 @@ export interface components {
             /** Company */
             company?: string | null;
             /** Transaction Type */
-            transaction_type?: ("purchase" | "withdrawal" | "preauth" | "e-transfer" | "deposit") | null;
+            transaction_type?: ("purchase" | "withdrawal" | "preauth" | "e-transfer" | "deposit" | "refund") | null;
         };
         /** TransactionFieldsUpdateResponse */
         TransactionFieldsUpdateResponse: {

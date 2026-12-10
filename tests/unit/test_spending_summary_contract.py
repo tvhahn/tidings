@@ -188,6 +188,26 @@ class TestSpendingSummaryContract:
         assert result["total_spending"] == Decimal(30)
         assert result["spending_count"] == 1
 
+    def test_purchase_followed_by_refund_nets_to_zero(self, pair: _Pair) -> None:
+        """Issue #97 acceptance: a purchase and its refund in the same month
+        cancel out in the month total instead of both counting as spending."""
+        pair.db.add_transaction(_seed_txn(company="Store A", amount=50.0, file_name="a.eml"))
+        pair.db.add_transaction(
+            _seed_txn(
+                company="Store A",
+                amount=50.0,
+                transaction_type="refund",
+                file_name="b.eml",
+                date="02/16/2026 10:30 PST",
+            )
+        )
+        result = pair.summary.get_summary("2026-02")
+        assert result["total_spending"] == Decimal(0)
+        assert result["refund_total"] == Decimal(50)
+        assert result["refund_count"] == 1
+        assert result["by_category"] == {"groceries": {"amount": Decimal(0), "count": 1}}
+        assert result["by_company"]["Store A"]["amount"] == Decimal(0)
+
     def test_aggregate_of_full_rows_equals_projected_summary(self, pair: _Pair) -> None:
         """Insights summarises full query_month rows locally; get_summary reads a
         projection. Both must aggregate identically — the projection must carry
