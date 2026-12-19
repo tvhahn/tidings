@@ -28,6 +28,11 @@ endif
 
 
 API_PORT ?= 8000
+# Interface the dev servers bind. Loopback by default; the devcontainer sets
+# DEV_HOST=0.0.0.0 so its published ports (loopback-only on the host, see
+# .devcontainer/docker-compose.yml) can reach them. Never expose a Vite dev
+# server to a network.
+DEV_HOST ?= 127.0.0.1
 
 # ---------------------------------------------------------------------------
 # Frontend dev surfaces — port map
@@ -56,7 +61,7 @@ EVAL_HARNESS_PORT ?= 8501
 
 ## Start FastAPI backend (dev mode with hot reload)
 dev-api:
-	uv run uvicorn src.api.main:app --host 0.0.0.0 --port $(API_PORT) --reload --reload-dir src
+	uv run uvicorn src.api.main:app --host $(DEV_HOST) --port $(API_PORT) --reload --reload-dir src
 
 ## Start frontend dev server: real dashboard with real backend at :$(DASHBOARD_PORT)/
 dev-frontend:
@@ -100,17 +105,16 @@ dev-preview:
 dev-docs:
 	@echo ">>> Docs site:  http://localhost:$(DOCS_DEV_PORT)/"
 	@echo ">>> (Astro Starlight; pulls content from docs/ and openapi.json)"
-	cd docs-site && pnpm dev --host 0.0.0.0 --port $(DOCS_DEV_PORT)
+	cd docs-site && pnpm dev --host $(DEV_HOST) --port $(DOCS_DEV_PORT)
 
-## Streamlit prompt eval harness at :$(EVAL_HARNESS_PORT)/ (binds 0.0.0.0 so it's
-## reachable on the host's tailnet IP — see .devcontainer/docker-compose.yml port 8501).
+## Streamlit prompt eval harness at :$(EVAL_HARNESS_PORT)/ (binds $(DEV_HOST); to reach it
+## from another device, see TIDINGS_DEV_BIND in .devcontainer/docker-compose.yml).
 ## Requires `uv sync --extra eval` first.
 dev-eval-harness:
 	@echo ">>> Streamlit prompt eval:  http://localhost:$(EVAL_HARNESS_PORT)/"
-	@echo ">>> Tailnet:  http://$$(hostname):$(EVAL_HARNESS_PORT)/  (or this machine's tailnet IP)"
 	@echo ">>> Reads dev/eval_harness/, demo.db by default (toggle in sidebar)"
 	uv run streamlit run dev/eval_harness/app.py \
-	  --server.address 0.0.0.0 \
+	  --server.address $(DEV_HOST) \
 	  --server.port $(EVAL_HARNESS_PORT) \
 	  --server.headless true \
 	  --browser.gatherUsageStats false
@@ -121,7 +125,7 @@ build-frontend:
 
 ## Build frontend and serve full app
 serve: build-frontend
-	uv run uvicorn src.api.main:app --host 0.0.0.0 --port $(API_PORT)
+	uv run uvicorn src.api.main:app --host $(DEV_HOST) --port $(API_PORT)
 
 
 ## Delete all compiled Python files

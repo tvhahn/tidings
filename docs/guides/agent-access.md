@@ -253,7 +253,7 @@ The defaults are tight on purpose. To expose the API to other devices (your phon
    CORS_ALLOWED_ORIGINS=*
    ```
 
-2. **Bind address.** Inside the devcontainer the FastAPI server binds to `0.0.0.0:8000` already; confirm the docker-compose port mapping forwards `8000` to the host. If you ran `uv run uvicorn` directly with `--host 127.0.0.1`, switch to `--host 0.0.0.0`.
+2. **Bind address.** The devcontainer publishes its ports on the host's loopback only. To reach the API from another device, set `TIDINGS_DEV_BIND` in `.devcontainer/.env` to the host address to publish on (for example its LAN or tailnet IP; `0.0.0.0` for every interface) and recreate the container. This publishes every dev port, Vite's included, so prefer forwarding only `8000` with `tailscale serve` or the reverse proxy below. Outside the devcontainer, `make dev-api` binds `DEV_HOST` (default `127.0.0.1`); run `make dev-api DEV_HOST=0.0.0.0` to listen on every interface.
 
 3. **TLS.** Run a reverse proxy that terminates HTTPS. Caddy is the lowest-friction option:
 

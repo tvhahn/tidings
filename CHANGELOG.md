@@ -131,6 +131,13 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Dev servers no longer face the network by default (CVE-2026-140097, a
+  Vite dev-server remote code execution exploited in the wild since
+  2026-12-01). Vite is 7.3.8 in the frontend and 8.4.4 in the docs site. The
+  devcontainer publishes its ports on the host's loopback only; set
+  `TIDINGS_DEV_BIND` in `.devcontainer/.env` to publish them elsewhere.
+  Outside the devcontainer the `make dev-*` targets, Vite and Astro bind
+  `DEV_HOST`, which defaults to `127.0.0.1`.
 - The image no longer trusts the compromised eMudhra intermediate CAs
   (2026-10-20): the runtime stage upgrades Debian's `ca-certificates`, certifi
   is 2026.10.19, and the build uses uv 0.13.4. Self-hosters should pull the

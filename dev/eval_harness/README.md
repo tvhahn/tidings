@@ -17,7 +17,7 @@ uv sync --extra eval
 # 2) CLI smoke test — writes one cache cell
 uv run python -m dev.eval_harness.runner V0_baseline 2026-04-01 1 --demo
 
-# 3) Streamlit UI on 0.0.0.0:8501
+# 3) Streamlit UI on :8501
 make dev-eval-harness
 ```
 
@@ -26,7 +26,7 @@ First run picks ≤6 diverse April 2026 days via the heuristics in `picker.py`.
 
 ### Port
 
-The UI binds `0.0.0.0:8501`. Override with
+The UI binds `$(DEV_HOST):8501` (loopback outside the devcontainer). Override with
 `make dev-eval-harness EVAL_HARNESS_PORT=8520` if 8501 is taken — if you change
 it permanently, update the devcontainer `docker-compose.yml` `ports:` block to
 match.

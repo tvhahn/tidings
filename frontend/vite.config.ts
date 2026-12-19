@@ -220,7 +220,10 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     server: {
-      host: "0.0.0.0",
+      // Loopback unless DEV_HOST says otherwise (the devcontainer sets 0.0.0.0
+      // behind loopback-only published ports). A network-reachable Vite dev
+      // server is remotely exploitable; see .devcontainer/docker-compose.yml.
+      host: process.env.DEV_HOST ?? "127.0.0.1",
       port: Number(process.env.VITE_DEV_PORT ?? 5173),
       proxy: {
         "/api": {

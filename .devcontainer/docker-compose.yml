@@ -28,16 +28,27 @@ services:
       # .devcontainer/docker-compose.override.yml (gitignored; copy from .example).
       # Add it only if you run Lambda E2E / live-DynamoDB tests from inside the
       # devcontainer.
+    # Published on the host's loopback only. Dev servers (Vite above all) are
+    # not built to face a network: a Vite dev server reachable from other
+    # machines is remotely exploitable (CVE-2026-140097, actively exploited
+    # December 2026). To reach them from another device, set TIDINGS_DEV_BIND
+    # in .devcontainer/.env (gitignored) to a specific address you trust, or
+    # to 0.0.0.0, and recreate the container. Prefer `tailscale serve` over
+    # 0.0.0.0. Inside the container the servers bind 0.0.0.0 (DEV_HOST below)
+    # because Docker's port forwarding cannot reach the container's loopback.
     ports:
-      - "${JUPYTER_HOST_PORT:-8888}:8888"  # Jupyter notebook server
-      - "5173:5173"  # dev-frontend  — real dashboard (vite, real backend)
-      - "5175:5175"  # dev-marketing — marketing landing only (vite, mode=marketing)
-      - "5176:5176"  # dev-demo      — static-fixture demo SPA (vite, mode=demo)
-      - "4173:4173"  # dev-preview   — production preview (marketing at /, demo at /demo/)
-      - "4321:4321"  # dev-docs      — Astro Starlight docs site
-      - "8000:8000"  # FastAPI backend
-      - "8501:8501"  # dev-eval-harness — Streamlit prompt eval (tailnet-reachable)
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:${JUPYTER_HOST_PORT:-8888}:8888"  # Jupyter notebook server
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:5173:5173"  # dev-frontend  — real dashboard (vite, real backend)
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:5175:5175"  # dev-marketing — marketing landing only (vite, mode=marketing)
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:5176:5176"  # dev-demo      — static-fixture demo SPA (vite, mode=demo)
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:4173:4173"  # dev-preview   — production preview (marketing at /, demo at /demo/)
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:4321:4321"  # dev-docs      — Astro Starlight docs site
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:8000:8000"  # FastAPI backend
+      - "${TIDINGS_DEV_BIND:-127.0.0.1}:8501:8501"  # dev-eval-harness — Streamlit prompt eval
     environment:
+      # Dev servers bind every container interface so the published ports
+      # above reach them; the host side of those ports is loopback by default.
+      - DEV_HOST=0.0.0.0
       - NODE_OPTIONS=--max-old-space-size=4096 --use-openssl-ca
       - CLAUDE_CONFIG_DIR=/home/node/.claude
       - CLAUDE_CODE_NO_FLICKER=1

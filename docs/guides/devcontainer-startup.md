@@ -158,8 +158,10 @@ works well — none of it is required, and the paths and names are examples to
 adapt, not conventions to follow.
 
 **Always-on container via systemd.** A user service brings the devcontainer
-up at boot so the dev dashboard is reachable on the LAN without a manual
-start. `~/.config/systemd/user/tidings-dev.service`:
+up at boot so the dev dashboard is running without a manual start. Its ports
+are published on the host's loopback only; reaching it from another device
+needs `TIDINGS_DEV_BIND` (see `.devcontainer/docker-compose.yml`) or a
+`tailscale serve` forward. `~/.config/systemd/user/tidings-dev.service`:
 
 ```ini
 [Unit]

@@ -67,7 +67,8 @@ const variableWeights = (src, weights) => {
 
 export default defineConfig({
 	site: 'https://docs.gettidings.com',
-	server: { host: true },
+	// Loopback unless DEV_HOST says otherwise; see frontend/vite.config.ts.
+	server: { host: process.env.DEV_HOST ?? '127.0.0.1' },
 	// Astro 6 deprecated `markdown.gfm`/`smartypants` and leaves them undefined;
 	// the built-in `.md` processor still defaults them on, but Starlight 0.38's
 	// bundled @astrojs/mdx 5.x reads `config.markdown.gfm` directly and treats
