@@ -4,7 +4,7 @@ ARG TZ
 ENV TZ="$TZ"
 
 ARG CLAUDE_CODE_VERSION=latest
-ARG PLAYWRIGHT_VERSION=1.59.1
+ARG PLAYWRIGHT_VERSION=1.66.0
 
 # Optional: install OpenAI Codex + Google Gemini CLIs alongside Claude Code.
 # Off by default for OSS contributors. Flip it on via the gitignored
