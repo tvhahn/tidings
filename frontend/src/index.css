@@ -406,21 +406,6 @@
   }
 }
 
-@keyframes month-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.month-transition {
-  animation: month-fade-in 150ms ease-out;
-}
-
 /*
  * content-visibility utilities. Let the browser skip style/layout/paint for
  * off-screen cards so a month change recalculates a viewport's worth of

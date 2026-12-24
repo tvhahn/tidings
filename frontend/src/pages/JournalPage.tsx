@@ -79,13 +79,13 @@ export function JournalPage() {
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const openBreakdown = useCallback(() => setBreakdownOpen(true), []);
   // Timeline ink-dot click → scroll the feed to that day's card. The rendered
-  // day cards are the direct children of the `.month-transition` list, in the
+  // day cards are the direct children of the `data-day-list` list, in the
   // same order as `data.days`, so index into that container (no per-card id).
   const scrollToDay = useCallback(
     (date: string) => {
       const idx = data?.days.findIndex((d) => d.date === date) ?? -1;
       if (idx < 0) return;
-      const card = document.querySelector(".month-transition")?.children[idx];
+      const card = document.querySelector("[data-day-list]")?.children[idx];
       try {
         card?.scrollIntoView({ block: "center", behavior: "smooth" });
       } catch {

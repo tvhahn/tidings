@@ -443,7 +443,7 @@ export function TransactionsPage() {
           render remounts it (re-runs the fade); unchanged in the urgent render,
           where the memoized table bails on stable props. */}
       {!rangeMode && data && isDesktop && (
-        <div key={`desktop-${month}`} className="month-transition">
+        <div key={`desktop-${month}`}>
           <TransactionTable
             transactions={sorted}
             sort={sort}
@@ -459,7 +459,7 @@ export function TransactionsPage() {
       {!rangeMode && data && !isDesktop && (
         <>
           <MobileSortControl sort={sort} onSortChange={setSort} />
-          <div key={`mobile-${month}`} className="space-y-3 month-transition">
+          <div key={`mobile-${month}`} className="space-y-3">
             {sorted.map((txn) => (
               <TransactionCard
                 key={`${txn.forwarded_to}|${txn.date_file_name}`}

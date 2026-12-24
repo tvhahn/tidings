@@ -39,7 +39,7 @@ export const JournalDayList = memo(function JournalDayList({
   demo,
 }: JournalDayListProps) {
   return (
-    <div className="space-y-4 month-transition">
+    <div data-day-list className="space-y-4">
       {days.map((day, idx) => {
         // In demo mode aiEnabled is false (no generation possible), but we
         // still surface fixture-baked summaries so visitors see the feature.
