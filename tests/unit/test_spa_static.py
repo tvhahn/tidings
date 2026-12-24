@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src.api.main import SpaStaticFiles
@@ -12,15 +11,13 @@ FOREVER = "public, max-age=31536000, immutable"
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> TestClient:
+def client(tmp_path: Path, static_app_client) -> TestClient:
     (tmp_path / "assets").mkdir()
     (tmp_path / "index.html").write_text("<p>app</p>")
     (tmp_path / "assets" / "main-abc.js").write_text("run()")
     (tmp_path / "assets" / "main-abc.js.br").write_bytes(b"packed")
     (tmp_path / "assets" / "plain-abc.js").write_text("plain()")
-    app = FastAPI()
-    app.mount("/", SpaStaticFiles(directory=str(tmp_path), html=True))
-    return TestClient(app)
+    return static_app_client(SpaStaticFiles(directory=str(tmp_path), html=True))
 
 
 def _raw(client: TestClient, path: str, encoding: str) -> tuple[bytes, dict[str, str]]:

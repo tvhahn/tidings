@@ -213,6 +213,24 @@ def api_client():
 
 
 @pytest.fixture
+def static_app_client():
+    """Build a TestClient over one mounted ASGI app, such as a static-files folder.
+
+    For behavior that lives in the mount itself, where the real app would only
+    add a built frontend the test does not need.
+    """
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    def build(mounted) -> TestClient:
+        app = FastAPI()
+        app.mount("/", mounted)
+        return TestClient(app)
+
+    return build
+
+
+@pytest.fixture
 def api_client_raising():
     """Like `api_client`, but does NOT re-raise server-side exceptions.
 

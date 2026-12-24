@@ -19,6 +19,9 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Keyboard shortcuts: `G` then a letter opens a page, `[` and `]` step the month
+  or year, `J` and `K` move through transactions, `C` changes a category, `/`
+  searches, and `?` lists them all.
 - Build the Lambda container image in AWS CodeBuild instead of on a local Docker daemon: `docker/email_parsing/12_create_codebuild_project.sh` creates the project once and `13_codebuild_build_and_push.sh` builds a pushed commit and pushes `:latest` plus a `git-<sha>` tag to ECR (about a minute and half a cent per build, inside the free tier). The local-Docker scripts 0/2/3 still work.
 - Keep the agent CLIs through image updates: a derived Dockerfile
   (`docker/ai_clis/Dockerfile`) layers the Claude Code, Codex, and Gemini CLIs
@@ -47,6 +50,11 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The dashboard opens and moves between pages much faster. It shows what you saw
+  last while it checks for anything new, readies every page in the background,
+  and reads each month from storage once instead of once per chart. Saved data
+  stays in the browser and is erased on sign-out.
+- A month picked on one page is kept when you open another page that shows a month.
 - The `:main` container images now publish only after the commit passes CI.
   Previously every push to trunk published immediately, tests or not; if you
   track `:main`, a red build no longer reaches you. Release tags (`:latest`,
@@ -75,6 +83,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Choosing a month in search from a page without one opens that month instead of
+  the current one.
 - A bank alert that arrives twice no longer counts twice. Banks sometimes
   re-send the same alert minutes or hours later, and one email could also be
   stored twice when two copies were processed at the same moment. The repeat is

@@ -25,7 +25,7 @@ test("merchant answer drills into search with results", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
 
-  // Type a fixture merchant; the answer row is debounced (250 ms) then renders
+  // Type a fixture merchant; the answer row is briefly debounced then renders
   // "<n> visits · $<m> this month · $<y> this year".
   await dialog.getByRole("combobox").fill("balzac");
   await expect(dialog.getByText(/\$\d/).first()).toBeVisible({ timeout: 5000 });

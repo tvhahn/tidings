@@ -30,6 +30,10 @@ need a comment at the route and a line here.
   or plain `def` (FastAPI threadpools it) when nothing awaits.
 - **Deployment constraint** — background-job state (insights, daily summaries) is
   process-local: run exactly one uvicorn worker.
-- **Known asymmetry** — `query_month(projection=…)` is honored by DynamoDB, ignored by
-  SQLite (returns all columns). Aggregations must not depend on fields outside their
-  projection.
+- **Known asymmetry** — `query_month(projection=…)` is honored exactly by DynamoDB.
+  SQLite returns every column except the email body when any projection is given, and
+  all columns otherwise. Aggregations must not depend on fields outside their projection.
+- **Month reads are cached in-process** — `query_month` with a projection is served from
+  `src/finance/month_cache.py` until something writes. SQLite notices any commit, the
+  poller's included. DynamoDB notices this process's own writes and otherwise rereads
+  after 15 seconds. Treat the returned items as read-only.

@@ -52,6 +52,19 @@ renders the `transactions-combined` cache, which `prefix("transactions")` does n
 match, so every such hook also routes its change through `src/lib/optimisticTransactions.ts`
 (`optimisticallyUpdateCombined` in `onMutate`, `restoreCombinedTransactions` in `onError`).
 
+### Speed rules
+
+- Query results are saved to IndexedDB and restored before the first render
+  (`src/lib/savedQueries.ts`), then refetched. Never save a query that holds secrets.
+- A new page goes in `src/config/pageLoaders.ts`, and what it fetches on opening goes in
+  `pageData` in `src/lib/warmPages.ts`, so it is ready before it is opened.
+- In a list, mount popovers and dialogs when first opened, not once per row (see
+  `CategoryPicker`). Put charts and long tails behind `useAfterFirstPaint` and reserve
+  their space. Do not call `toLocaleDateString` or build an `Intl` formatter per row; use
+  `src/lib/format.ts`.
+- Overlays open in 150 ms or less. Charts and lists do not animate in.
+- Shortcuts are bound with `useShortcuts` and listed in `src/config/shortcuts.ts`.
+
 ### Cache invalidation
 
 - Use `queryKeys.*` factories instead of inline `["foo", x]` arrays. The lint

@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # Only the attributes _shared_aggregate reads — spares DynamoDB from
 # returning email bodies when a summary is fanned out across 12-24 months
-# (trend/budget/income-statement). SQLite ignores projections (documented
+# (trend/budget/income-statement). SQLite only leaves out the bodies (documented
 # asymmetry; see docs/guides/api-conventions.md). None of these six keys is a
 # DynamoDB reserved word, so no #-placeholder ExpressionAttributeNames dict is
 # needed.
@@ -46,7 +46,7 @@ class SpendingSummaryBase(ABC):
 
         Args:
             year_month: Month in YYYY-MM format.
-            projection: Optional ProjectionExpression (DynamoDB) or ignored (SQLite).
+            projection: Optional ProjectionExpression (DynamoDB); on SQLite any value just omits email bodies.
             expression_names: Optional ExpressionAttributeNames (DynamoDB) or ignored (SQLite).
         """
 
