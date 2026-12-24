@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHeader";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import {
   setAppPassword,
   signOutAllDevices,
 } from "@/lib/api";
+import { forgetSavedQueries } from "@/lib/savedQueries";
 
 function useAuthRequired() {
   const [authRequired, setAuthRequired] = useState<boolean | null>(null);
@@ -160,6 +162,7 @@ export function AccessPasswordSection() {
 }
 
 export function AccessSessionsSection() {
+  const queryClient = useQueryClient();
   const { authRequired } = useAuthRequired();
   const [signingOutAll, setSigningOutAll] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -171,6 +174,7 @@ export function AccessSessionsSection() {
     setFeedback(null);
     try {
       await logout();
+      await forgetSavedQueries(queryClient);
       window.location.reload();
     } catch (err) {
       setFeedback({
