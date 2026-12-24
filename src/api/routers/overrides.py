@@ -35,6 +35,7 @@ from src.api.models import (
     SuggestionDismissResponse,
     SuggestionUndismissResponse,
 )
+from src.api.serializers import PROJECTION_NAMES, TRANSACTION_LIST_PROJECTION
 from src.api.utils import run_with_conflict_handling
 from src.finance.app_timezone import get_app_timezone
 from src.finance.category_resolver import resolve_override
@@ -407,10 +408,10 @@ def _query_correction_items(months: int) -> list[Mapping[str, Any]]:
     today = app_today()
     summary = get_spending_summary()
     items: list[Mapping[str, Any]] = []
-    for i in range(months):
-        d = today - relativedelta(months=i)
-        ym = d.strftime("%Y-%m")
-        month_items = summary.query_month(ym)
+    year_months = [(today - relativedelta(months=i)).strftime("%Y-%m") for i in range(months)]
+    summary.warm_months(year_months, TRANSACTION_LIST_PROJECTION, PROJECTION_NAMES)
+    for ym in year_months:
+        month_items = summary.query_month(ym, TRANSACTION_LIST_PROJECTION, PROJECTION_NAMES)
         items.extend([item for item in month_items if item.get("CategoryAudit")])
     return items
 

@@ -41,7 +41,9 @@ if TYPE_CHECKING:
 # commitment-aware projection (L3/L5) to attribute rows to recurring merchants.
 # None are DynamoDB reserved words, so no ExpressionAttributeNames are required.
 # SQLite ignores this.
-FORECAST_PROJECTION = "DateFileName, Amount, TransactionType, Category, Company, DeletedAt, Ignored, StatementSource"
+FORECAST_PROJECTION = (
+    "ForwardedTo, DateFileName, Amount, TransactionType, Category, Company, DeletedAt, Ignored, StatementSource"
+)
 
 HISTORY_MONTHS = 6
 _CACHE_TTL_SECONDS = 3600

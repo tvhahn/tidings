@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from src.finance.app_config import get_config
 from src.finance.aws_region import get_aws_region
+from src.finance.month_cache import WriteClock
 from src.finance.protocols import (
     IActivityStore,
     IBudgetService,
@@ -82,10 +83,27 @@ def _create_service(
     return local_cls(db_path=_FINANCE_DB_PATH, user_id=_get_user_id(), **(local_kwargs or {}))
 
 
+# Hears every DynamoDB transaction write this process makes (request handlers and
+# background jobs alike), so the summary backend's month cache can't outlive one.
+transaction_write_clock = WriteClock()
+
+_DYNAMO_WRITE_OPERATIONS = ("PutItem", "UpdateItem", "DeleteItem", "BatchWriteItem", "TransactWriteItems")
+
+
 def _dynamo_resource() -> "DynamoDBServiceResource":
     import boto3
 
     return boto3.resource("dynamodb", region_name=get_aws_region())
+
+
+def _watched_dynamo_resource() -> "DynamoDBServiceResource":
+    """A resource whose writes tick ``transaction_write_clock``."""
+    resource = _dynamo_resource()
+    for operation in _DYNAMO_WRITE_OPERATIONS:
+        resource.meta.client.meta.events.register(
+            f"after-call.dynamodb.{operation}", lambda **_: transaction_write_clock.record_write()
+        )
+    return resource
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +122,7 @@ def create_transactions_db() -> ITransactionsDB:
     if config.get("storage") == "dynamodb":
         from src.finance.transaction_db import TransactionsDB
 
-        return TransactionsDB(_dynamo_resource())
+        return TransactionsDB(_watched_dynamo_resource())
     from src.finance.transaction_db_local import TransactionsDBLocal
 
     return TransactionsDBLocal(db_path=_FINANCE_DB_PATH)
@@ -121,7 +139,7 @@ def create_spending_summary() -> ISpendingSummary:
     if config.get("storage") == "dynamodb":
         from src.finance.spending_summary import SpendingSummary
 
-        return SpendingSummary(dyn_resource=_dynamo_resource())
+        return SpendingSummary(dyn_resource=_dynamo_resource(), write_clock=transaction_write_clock)
     from src.finance.spending_summary_local import SpendingSummaryLocal
 
     return SpendingSummaryLocal(db_path=_FINANCE_DB_PATH)

@@ -110,6 +110,7 @@ async def get_summary(
 
             def _build_tables() -> forecast_service.ForecastTables:
                 nonlocal window_results
+                summary.warm_months(keys, forecast_service.FORECAST_PROJECTION)
                 results = [summary.query_month(ym, forecast_service.FORECAST_PROJECTION) for ym in keys]
                 window_results = results
                 return forecast_service.build_tables(dict(zip(keys, results, strict=True)))

@@ -46,6 +46,13 @@ _RECURRING_ANNUAL_MIN_MEAN = 200.0
 _RECURRING_ANNUAL_MAX_ACTIVE_PER_12 = 4
 # Months of history scanned for annual patterns (only months with data are counted).
 _RECURRING_ANNUAL_LOOKBACK = 24
+# The per-transaction signals read these; everything else (above all the raw
+# email body) stays in storage.
+_RAW_PROJECTION = (
+    "ForwardedTo, DateFileName, #d, Amount, Company, Category, TransactionType, Ignored, DeletedAt, "
+    "CategoryAudit, StatementSource, #c"
+)
+_RAW_PROJECTION_NAMES = {"#d": "Date", "#c": "Comment"}
 _RECURRING_ANNUAL_CAP = 10
 # fixed_charges: a merchant/category is "flat recurring" when active in at least this many
 # of the 6 baseline months and its month-to-month amount barely moves (coefficient of
@@ -552,7 +559,12 @@ async def gather_context(
     # the target month's raw items (needed before anomaly detection). The
     # previous-briefing read is deferred to phase 2, where it is still independent.
     raw_item_lists, older_summaries, targets_item, historical = await asyncio.gather(
-        asyncio.gather(*(asyncio.to_thread(spending_summary.query_month, ym) for ym in raw_months)),
+        asyncio.gather(
+            *(
+                asyncio.to_thread(spending_summary.query_month, ym, _RAW_PROJECTION, _RAW_PROJECTION_NAMES)
+                for ym in raw_months
+            )
+        ),
         asyncio.gather(*(asyncio.to_thread(spending_summary.get_summary, ym) for ym in summary_only_months)),
         asyncio.to_thread(budget_service.get_targets, year),
         asyncio.to_thread(budget_service.get_historical_averages, spending_summary, 6),

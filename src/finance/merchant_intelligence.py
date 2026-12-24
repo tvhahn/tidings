@@ -138,6 +138,7 @@ class MerchantIntelligenceService:
         zero_amounts = [0.0] * len(window_keys)
         zero_counts = [0] * len(window_keys)
 
+        self._summary.warm_months(window_keys)
         for idx, ym in enumerate(window_keys):
             month_summary = self._summary.get_summary(ym)
             for raw_company, info in month_summary.get("by_company", {}).items():

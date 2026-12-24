@@ -230,6 +230,7 @@ class BudgetServiceBase(ABC):
 
         # Aggregate per-category across months
         cat_data: dict[str, dict[str, Any]] = {}
+        spending_summary.warm_months(month_keys)
         for ym in month_keys:
             summary = spending_summary.get_summary(ym)
             for cat, info in summary.get("by_category", {}).items():

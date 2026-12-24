@@ -154,6 +154,7 @@ class CoverageService:
 
         # Distinct email-arrival days per institution across the window.
         event_days_by_institution: dict[str, set[date]] = {}
+        self._summary.warm_months(window_keys, _PROJECTION)
         for year_month in window_keys:
             for row in self._summary.query_month(year_month, _PROJECTION):
                 institution = row.get("Institution")

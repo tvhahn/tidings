@@ -192,7 +192,7 @@ class TestSpendingSummaryContract:
         """Insights summarises full query_month rows locally; get_summary reads a
         projection. Both must aggregate identically — the projection must carry
         every field aggregate() reads."""
-        from src.finance.spending_summary_base import _SUMMARY_PROJECTION
+        from src.finance.spending_summary_base import SUMMARY_PROJECTION
 
         pair.db.add_transaction(_seed_txn(company="Store A", amount=50.25, file_name="a.eml"))
         pair.db.add_transaction(
@@ -221,7 +221,7 @@ class TestSpendingSummaryContract:
         assert full == pair.summary.get_summary("2026-02")
         assert full["total_spending"] == Decimal("62.25")
         # The projection names exactly the fields the aggregator reads.
-        assert {f.strip() for f in _SUMMARY_PROJECTION.split(",")} == {
+        assert {f.strip() for f in SUMMARY_PROJECTION.split(",")} == {
             "Amount",
             "Category",
             "Company",

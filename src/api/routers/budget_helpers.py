@@ -395,6 +395,7 @@ async def apply_forecast(
     window = forecast_service.window_key(keys)
 
     def _build_tables() -> forecast_service.ForecastTables:
+        summary.warm_months(keys, forecast_service.FORECAST_PROJECTION)
         items = {ym: summary.query_month(ym, forecast_service.FORECAST_PROJECTION) for ym in keys}
         return forecast_service.build_tables(items)
 

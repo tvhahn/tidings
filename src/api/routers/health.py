@@ -25,6 +25,7 @@ from src.finance.app_config import get_config
 from src.finance.app_timezone import get_app_timezone
 from src.finance.category_audit import normalize_audit
 from src.finance.imap_poller import get_imap_last_poll
+from src.finance.storage import transaction_write_clock
 
 if TYPE_CHECKING:
     from src.api.models.health import AICategorizationStatus
@@ -206,6 +207,7 @@ def get_health() -> HealthResponse:
     try:
         tx_db = get_transactions_db()
         latest_dfn = tx_db.get_latest_date_file_name()
+        transaction_write_clock.observe_latest(None, latest_dfn)
         last_tx_dt = _date_file_name_to_dt(latest_dfn)
     except Exception:
         # A broken storage backend shouldn't crash the health probe itself.

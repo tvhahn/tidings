@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 # asymmetry; see docs/guides/api-conventions.md). None of these six keys is a
 # DynamoDB reserved word, so no #-placeholder ExpressionAttributeNames dict is
 # needed.
-_SUMMARY_PROJECTION = "Amount, Category, Company, TransactionType, Ignored, DeletedAt"
+SUMMARY_PROJECTION = "Amount, Category, Company, TransactionType, Ignored, DeletedAt"
 
 
 class SpendingSummaryBase(ABC):
@@ -50,6 +50,19 @@ class SpendingSummaryBase(ABC):
             expression_names: Optional ExpressionAttributeNames (DynamoDB) or ignored (SQLite).
         """
 
+    def warm_months(  # noqa: B027 — optional hook, deliberately not abstract
+        self,
+        year_months: Sequence[str],
+        projection: str = SUMMARY_PROJECTION,
+        expression_names: dict[str, str] | None = None,
+    ) -> None:
+        """Hint that these months are about to be read one after another.
+
+        A no-op unless reads wait on a network: the DynamoDB backend overlaps
+        them into its month cache, so the loop that follows doesn't pay one
+        round trip per month.
+        """
+
     # ------------------------------------------------------------------
     # Concrete: shared business logic
     # ------------------------------------------------------------------
@@ -64,7 +77,7 @@ class SpendingSummaryBase(ABC):
 
     def get_summary(self, year_month: str) -> dict[str, Any]:
         """Query and aggregate transactions for a single month."""
-        items = self.query_month(year_month, _SUMMARY_PROJECTION)
+        items = self.query_month(year_month, SUMMARY_PROJECTION)
         result = self.aggregate(items)
         result["year_month"] = year_month
         return result
@@ -81,6 +94,7 @@ class SpendingSummaryBase(ABC):
         prev_date = current_date - relativedelta(months=1)
         prev_month = prev_date.strftime("%Y-%m")
 
+        self.warm_months([year_month, prev_month])
         return compare_summaries(self.get_summary(year_month), self.get_summary(prev_month))
 
 

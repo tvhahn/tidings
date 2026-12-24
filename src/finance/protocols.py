@@ -178,6 +178,12 @@ class ISpendingSummary(Protocol):
         projection: str | None = ...,
         expression_names: dict[str, str] | None = ...,
     ) -> list[TransactionItem]: ...
+    def warm_months(
+        self,
+        year_months: Sequence[str],
+        projection: str = ...,
+        expression_names: dict[str, str] | None = ...,
+    ) -> None: ...
     def aggregate(self, items: Sequence[Mapping[str, Any]]) -> dict[str, Any]: ...
 
 

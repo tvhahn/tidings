@@ -36,6 +36,7 @@ from src.api.models import (
     IgnoreRuleSuggestionsResponse,
     IgnoreRuleSuggestionUndismissResponse,
 )
+from src.api.serializers import PROJECTION_NAMES, TRANSACTION_LIST_PROJECTION
 from src.api.utils import run_with_conflict_handling
 from src.finance.category_resolver import resolve_ignore
 from src.finance.config_loader import get_ignore_context, invalidate_ignore_rules_cache
@@ -155,9 +156,10 @@ def _query_recent_transactions(months: int) -> list[TransactionItem]:
     today = app_today()
     summary = get_spending_summary()
     items: list[TransactionItem] = []
-    for i in range(months):
-        ym = (today - relativedelta(months=i)).strftime("%Y-%m")
-        items.extend(summary.query_month(ym))
+    year_months = [(today - relativedelta(months=i)).strftime("%Y-%m") for i in range(months)]
+    summary.warm_months(year_months, TRANSACTION_LIST_PROJECTION, PROJECTION_NAMES)
+    for ym in year_months:
+        items.extend(summary.query_month(ym, TRANSACTION_LIST_PROJECTION, PROJECTION_NAMES))
     return items
 
 

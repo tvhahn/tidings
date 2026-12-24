@@ -518,7 +518,8 @@ class TestGatherContextQueryBudget:
 
     def test_each_month_read_exactly_once(self, tmp_path: Path) -> None:
         from src.finance.budget_service_local import BudgetServiceLocal
-        from src.finance.spending_summary_base import _SUMMARY_PROJECTION
+        from src.finance.insights_context import _RAW_PROJECTION
+        from src.finance.spending_summary_base import SUMMARY_PROJECTION
         from src.finance.spending_summary_local import SpendingSummaryLocal
 
         db_path = tmp_path / "finance.db"
@@ -550,7 +551,7 @@ class TestGatherContextQueryBudget:
         # Reads == unique months: the comparison, trend, YTD, anomaly baseline,
         # and raw-row signals all share one read per month.
         assert months_read == lookback
-        # The target + prior 12 are read as full rows (per-transaction signals);
+        # The target + prior 12 are read per transaction, without email bodies;
         # the older 11 only need summaries, so they keep the narrow projection.
-        assert sorted(ym for ym, proj in reads if proj is None) == lookback[-13:]
-        assert sorted(ym for ym, proj in reads if proj == _SUMMARY_PROJECTION) == lookback[:11]
+        assert sorted(ym for ym, proj in reads if proj == _RAW_PROJECTION) == lookback[-13:]
+        assert sorted(ym for ym, proj in reads if proj == SUMMARY_PROJECTION) == lookback[:11]

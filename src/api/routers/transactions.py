@@ -51,6 +51,7 @@ from src.api.serializers import (
 )
 from src.api.utils import MONTH_PATTERN, parse_tx_id
 from src.finance.protocols import IOverrideService, ISpendingSummary, ITransactionsDB
+from src.finance.storage import transaction_write_clock
 from src.finance.tx_id import tx_id_from_composite
 
 router = APIRouter(tags=["transactions"])
@@ -237,7 +238,7 @@ async def list_transactions(
     month: str = Query(..., pattern=MONTH_PATTERN),
     summary: ISpendingSummary = Depends(get_spending_summary),
 ):
-    items = await run_sync(summary.query_month, month)
+    items = await run_sync(summary.query_month, month, TRANSACTION_LIST_PROJECTION, PROJECTION_NAMES)
     items = [item for item in items if not item.get("DeletedAt")]
     items.sort(key=lambda x: x.get("DateFileName", ""), reverse=True)
     transactions = [to_transaction_response(item) for item in items]
@@ -261,6 +262,7 @@ async def latest_transaction_timestamp(
     "2026.04.20_14.32_...") or null if no matching rows.
     """
     latest = await run_sync(db.get_latest_date_file_name, month)
+    transaction_write_clock.observe_latest(month, latest)
     return LatestTimestampResponse(month=month, latest=latest)
 
 
@@ -274,7 +276,7 @@ async def attention_queue(
     month: str = Query(..., pattern=MONTH_PATTERN),
     summary: ISpendingSummary = Depends(get_spending_summary),
 ):
-    items = await run_sync(summary.query_month, month)
+    items = await run_sync(summary.query_month, month, TRANSACTION_LIST_PROJECTION, PROJECTION_NAMES)
     attention = [item for item in items if is_attention(item)]
     attention.sort(key=lambda x: x.get("DateFileName", ""), reverse=True)
     transactions = [to_transaction_response(item) for item in attention]
@@ -291,7 +293,7 @@ async def list_trash(
     month: str = Query(..., pattern=MONTH_PATTERN),
     summary: ISpendingSummary = Depends(get_spending_summary),
 ):
-    items = await run_sync(summary.query_month, month)
+    items = await run_sync(summary.query_month, month, TRANSACTION_LIST_PROJECTION, PROJECTION_NAMES)
     items = [item for item in items if item.get("DeletedAt")]
     items.sort(key=lambda x: x.get("DateFileName", ""), reverse=True)
     transactions = [to_transaction_response(item) for item in items]

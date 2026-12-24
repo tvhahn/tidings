@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING, Any
 
 from dateutil.relativedelta import relativedelta
 
-from src.finance.forecast_service import forecast_today
+from src.finance.forecast_service import FORECAST_PROJECTION, forecast_today
 from src.finance.merchant_intelligence import RECURRING_CV_MAX, is_recognizable_merchant
 from src.finance.merchant_normalizer import normalize_merchant
 from src.finance.spending_aggregator import SPENDING_TYPES
@@ -270,7 +270,7 @@ class UpcomingService:
         aliases = self._aliases.get_aliases_map()
 
         with ThreadPoolExecutor(max_workers=min(_MONTH_QUERY_WORKERS, len(window_keys))) as executor:
-            fetched = list(executor.map(self._summary.query_month, window_keys))
+            fetched = list(executor.map(lambda ym: self._summary.query_month(ym, FORECAST_PROJECTION), window_keys))
         items_by_month = dict(zip(window_keys, fetched, strict=True))
 
         # Per-merchant charge events across the whole window (annual spacing needs

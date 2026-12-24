@@ -65,6 +65,9 @@ _COLUMN_TO_KEY = {
     "created_at": "CreatedAt",
 }
 
+# Every column except the raw email body — what list and summary reads need.
+LIST_COLUMNS = tuple(column for column in _COLUMN_TO_KEY if column != "body")
+
 
 def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
     """Create a new SQLite connection with WAL mode, busy timeout, and foreign keys.
