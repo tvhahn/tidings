@@ -32,6 +32,7 @@ import {
   todayLocalISO,
 } from "@/lib/format";
 import { aggregateMerchantAnswer, daysRemainingInMonth, parseOmniQuery } from "@/lib/omniQuery";
+import { MONTH_SCOPED_PATHS, pageHref } from "@/lib/pageMonth";
 import { useOmnibarStore } from "@/stores/omnibar";
 import { useTheme } from "@/stores/theme";
 import type { SearchParams } from "@/types/api";
@@ -52,10 +53,6 @@ const openListeners = new Set<() => void>();
 export function openOmnibar(): void {
   for (const listen of openListeners) listen();
 }
-
-/** Routes that read `?month=` via `useMonthParam`; on these, a month intent
- *  jumps in place rather than navigating to the journal. */
-const MONTH_SCOPED_PATHS = new Set(["/", "/transactions", "/summary", "/insights", "/merchants"]);
 
 export function Omnibar() {
   const [open, setOpen] = useState(false);
@@ -231,7 +228,8 @@ export function Omnibar() {
   // store and parser stay clock-free; only this UI layer touches `Date.now()`.
   const recordAndGo = (entry: { kind: "query" | "destination"; label: string; to: string }) => {
     addRecent({ ...entry, at: Date.now() });
-    navigate(entry.to);
+    // A page is remembered plain, and opened on the month in view.
+    navigate(pageHref(entry.to, location));
     close();
   };
 

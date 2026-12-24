@@ -18,6 +18,7 @@ import { useNavItems } from "@/hooks/useNavItems";
 import { useOverrideSuggestions } from "@/hooks/useOverrideSuggestions";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { useWarmPages } from "@/hooks/useWarmPages";
+import { pageHref } from "@/lib/pageMonth";
 import { moveRowFocus, pressInRow } from "@/lib/rowFocus";
 
 interface LayoutProps {
@@ -64,7 +65,7 @@ export function Layout({ children }: LayoutProps) {
   const openPage = (item: NavTab) => {
     if (!item.active) return;
     if (item.href === "/" && isActive(item.href)) navigate("/?reset");
-    else navigate(item.href);
+    else navigate(pageHref(item.href, location));
   };
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -124,7 +125,7 @@ export function Layout({ children }: LayoutProps) {
         key={item.label}
         {...warmOnIntent(item.href)}
         onClick={() => {
-          navigate(item.href);
+          openPage(item);
           setMoreOpen(false);
         }}
         className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${
