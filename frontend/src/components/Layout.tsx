@@ -14,6 +14,7 @@ import { useFreshnessProbe } from "@/hooks/useFreshnessProbe";
 import { useMonthParam } from "@/hooks/useMonthParam";
 import { useNavItems } from "@/hooks/useNavItems";
 import { useOverrideSuggestions } from "@/hooks/useOverrideSuggestions";
+import { useWarmPages } from "@/hooks/useWarmPages";
 
 interface LayoutProps {
   children: ReactNode;
@@ -39,6 +40,7 @@ export function Layout({ children }: LayoutProps) {
   const suggestionCount = suggestionsData?.count ?? 0;
 
   const navItems = useNavItems();
+  const warmOnIntent = useWarmPages(navItems, month);
 
   const mainNavItems = useMemo(() => navItems.filter((t) => t.section === "main"), [navItems]);
   const workspaceNavItems = useMemo(
@@ -61,6 +63,7 @@ export function Layout({ children }: LayoutProps) {
       <button
         key={item.label}
         disabled={!item.active}
+        {...warmOnIntent(item.href)}
         data-tour={item.label === "Insights" ? "insights-nav" : undefined}
         onClick={() => {
           if (!item.active) return;
@@ -100,6 +103,7 @@ export function Layout({ children }: LayoutProps) {
     return (
       <button
         key={item.label}
+        {...warmOnIntent(item.href)}
         onClick={() => {
           navigate(item.href);
           setMoreOpen(false);
@@ -196,6 +200,7 @@ export function Layout({ children }: LayoutProps) {
               <button
                 key={item.label}
                 disabled={!item.active}
+                {...warmOnIntent(item.href)}
                 onClick={() => {
                   if (!item.active) return;
                   if (active && item.href === "/") {

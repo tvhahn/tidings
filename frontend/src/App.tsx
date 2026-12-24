@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { AuthBoundary } from "@/components/AuthBoundary";
@@ -10,67 +10,83 @@ import { Layout } from "@/components/Layout";
 import { SetupBanner } from "@/components/SetupBanner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { loadSettingsPages, pageLoaders } from "@/config/pageLoaders";
 import { useDemoMode } from "@/hooks/useDemoMode";
 import { useTaxTrackingEnabled } from "@/hooks/useTaxTrackingEnabled";
 import { setDemoFlash } from "@/lib/demoFlash";
 import { JournalPage } from "@/pages/JournalPage";
 
+const RELOADED_KEY = "app.reloadedForUpdate";
+
+/**
+ * React.lazy for a page. After an update the server no longer has the files an
+ * already-open tab asks for next, so a page that fails to load reloads the app
+ * once to pick up the new version instead of failing.
+ */
+function lazyPage(load: () => Promise<{ default: ComponentType }>) {
+  return lazy(() =>
+    load().catch((error: unknown) => {
+      const last = Number(sessionStorage.getItem(RELOADED_KEY) ?? 0);
+      if (Date.now() - last < 60_000) throw error;
+      sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+      window.location.reload();
+      return new Promise<never>(() => {});
+    })
+  );
+}
+
 // JournalPage is the default route and first thing the user sees — keep it
 // eagerly imported. The rest are split out so Recharts (SummaryPage) and the
 // heavier pages don't bloat the initial bundle.
-const TransactionsPage = lazy(() =>
-  import("@/pages/TransactionsPage").then((m) => ({ default: m.TransactionsPage }))
+const TransactionsPage = lazyPage(() =>
+  pageLoaders["/transactions"]().then((m) => ({ default: m.TransactionsPage }))
 );
-const TransactionsTrashPage = lazy(() =>
-  import("@/pages/TransactionsTrashPage").then((m) => ({ default: m.TransactionsTrashPage }))
+const TransactionsTrashPage = lazyPage(() =>
+  pageLoaders["/transactions/trash"]().then((m) => ({ default: m.TransactionsTrashPage }))
 );
-const SummaryPage = lazy(() =>
-  import("@/pages/SummaryPage").then((m) => ({ default: m.SummaryPage }))
+const SummaryPage = lazyPage(() =>
+  pageLoaders["/summary"]().then((m) => ({ default: m.SummaryPage }))
 );
-const BudgetPage = lazy(() =>
-  import("@/pages/BudgetPage").then((m) => ({ default: m.BudgetPage }))
+const BudgetPage = lazyPage(() =>
+  pageLoaders["/budgets"]().then((m) => ({ default: m.BudgetPage }))
 );
-const BudgetEditPage = lazy(() =>
-  import("@/pages/BudgetEditPage").then((m) => ({ default: m.BudgetEditPage }))
+const BudgetEditPage = lazyPage(() =>
+  pageLoaders["/budgets/edit"]().then((m) => ({ default: m.BudgetEditPage }))
 );
-const InsightsPage = lazy(() =>
-  import("@/pages/InsightsPage").then((m) => ({ default: m.InsightsPage }))
+const InsightsPage = lazyPage(() =>
+  pageLoaders["/insights"]().then((m) => ({ default: m.InsightsPage }))
 );
-const MerchantsPage = lazy(() =>
-  import("@/pages/MerchantsPage").then((m) => ({ default: m.MerchantsPage }))
+const MerchantsPage = lazyPage(() =>
+  pageLoaders["/merchants"]().then((m) => ({ default: m.MerchantsPage }))
 );
-const StatementsPage = lazy(() =>
-  import("@/pages/StatementsPage").then((m) => ({ default: m.StatementsPage }))
+const StatementsPage = lazyPage(() =>
+  pageLoaders["/statements"]().then((m) => ({ default: m.StatementsPage }))
 );
-const CategorizePage = lazy(() =>
-  import("@/pages/CategorizePage").then((m) => ({ default: m.CategorizePage }))
+const CategorizePage = lazyPage(() =>
+  pageLoaders["/categorize"]().then((m) => ({ default: m.CategorizePage }))
 );
-const NeedsReviewPage = lazy(() =>
-  import("@/pages/NeedsReviewPage").then((m) => ({ default: m.NeedsReviewPage }))
+const NeedsReviewPage = lazyPage(() =>
+  pageLoaders["/needs-review"]().then((m) => ({ default: m.NeedsReviewPage }))
 );
-const SettingsLayout = lazy(() =>
-  import("@/pages/settings/SettingsLayout").then((m) => ({ default: m.SettingsLayout }))
+const SettingsLayout = lazyPage(() =>
+  pageLoaders["/settings"]().then((m) => ({ default: m.SettingsLayout }))
 );
 const SettingsPages = {
-  Display: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.DisplayPage }))),
-  Navigation: lazy(() =>
-    import("@/pages/settings/pages").then((m) => ({ default: m.NavigationPage }))
-  ),
-  Timezone: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.TimezonePage }))),
-  Features: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.FeaturesPage }))),
-  Intelligence: lazy(() =>
-    import("@/pages/settings/pages").then((m) => ({ default: m.IntelligencePage }))
-  ),
-  Password: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.PasswordPage }))),
-  Sessions: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.SessionsPage }))),
-  Activity: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.ActivityPage }))),
-  System: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.SystemPage }))),
-  Backup: lazy(() => import("@/pages/settings/pages").then((m) => ({ default: m.BackupPage }))),
+  Display: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.DisplayPage }))),
+  Navigation: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.NavigationPage }))),
+  Timezone: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.TimezonePage }))),
+  Features: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.FeaturesPage }))),
+  Intelligence: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.IntelligencePage }))),
+  Password: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.PasswordPage }))),
+  Sessions: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.SessionsPage }))),
+  Activity: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.ActivityPage }))),
+  System: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.SystemPage }))),
+  Backup: lazyPage(() => loadSettingsPages().then((m) => ({ default: m.BackupPage }))),
 };
-const IncomeStatementPage = lazy(() =>
-  import("@/pages/IncomeStatementPage").then((m) => ({ default: m.IncomeStatementPage }))
+const IncomeStatementPage = lazyPage(() =>
+  pageLoaders["/income-statement"]().then((m) => ({ default: m.IncomeStatementPage }))
 );
-const TaxPage = lazy(() => import("@/pages/TaxPage").then((m) => ({ default: m.TaxPage })));
+const TaxPage = lazyPage(() => pageLoaders["/tax"]().then((m) => ({ default: m.TaxPage })));
 
 function PageFallback() {
   return (
