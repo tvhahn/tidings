@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PAGE_KEYS } from "@/config/shortcuts";
 import { useBudgetStatus } from "@/hooks/useBudgetStatus";
 import { useCategories } from "@/hooks/useCategories";
 import { useConfig } from "@/hooks/useConfig";
@@ -70,7 +71,7 @@ export function Omnibar() {
   // mutate selection internally and report back via `onValueChange`, so manual
   // navigation keeps working between snaps.
   const [selectedValue, setSelectedValue] = useState("");
-  const debounced = useDebouncedValue(input, 250);
+  const debounced = useDebouncedValue(input, 120);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -250,18 +251,18 @@ export function Omnibar() {
     const label = `Go to ${formatMonthLabelLong(monthIntent)}`;
     if (MONTH_SCOPED_PATHS.has(location.pathname)) {
       // In-place month jumps don't change the route, so there's no stable `to`
-      // to store; record the canonical /journal target so the recent is
+      // to store; record the journal target so the recent is
       // re-navigable from any page.
       addRecent({
         kind: "destination",
         label,
-        to: `/journal?month=${monthIntent}`,
+        to: `/?month=${monthIntent}`,
         at: Date.now(),
       });
       setMonth(monthIntent);
       close();
     } else {
-      recordAndGo({ kind: "destination", label, to: `/journal?month=${monthIntent}` });
+      recordAndGo({ kind: "destination", label, to: `/?month=${monthIntent}` });
     }
   };
 
@@ -490,6 +491,11 @@ export function Omnibar() {
                   >
                     <item.icon className="h-4 w-4" />
                     {item.label}
+                    {PAGE_KEYS[item.href] && (
+                      <span className="ml-auto text-xs text-muted-foreground/70">
+                        G {PAGE_KEYS[item.href]?.toUpperCase()}
+                      </span>
+                    )}
                   </CommandItem>
                 ))}
               </CommandGroup>

@@ -226,7 +226,9 @@ function TxnRow({ row }: { row: Row<Transaction> }) {
   return (
     <RowRevealContext.Provider value={revealed}>
       <TableRow
-        className={cn("group", row.original.ignored && "opacity-40")}
+        data-row
+        tabIndex={-1}
+        className={cn("group row-focus", row.original.ignored && "opacity-40")}
         onMouseEnter={reveal}
         onFocusCapture={reveal}
       >

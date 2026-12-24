@@ -439,6 +439,15 @@
   contain-intrinsic-size: auto 100px; /* ~compact transaction card height */
 }
 
+/* Keyboard cursor on a transaction row (J / K). */
+.row-focus:focus {
+  outline: none;
+}
+.row-focus:focus-visible {
+  background: var(--accent);
+  box-shadow: inset 2px 0 0 var(--brand);
+}
+
 /* Collapsible summary expand/collapse */
 @keyframes summary-expand {
   from {

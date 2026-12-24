@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isDemoMode } from "@/hooks/useDemoMode";
+import { useShortcuts } from "@/hooks/useShortcuts";
 import { DEMO_MONTH } from "@/lib/demoConstants";
 import { formatMonthLabelLong, shiftMonth } from "@/lib/format";
 import { queries } from "@/lib/queryConfigs";
@@ -164,7 +165,15 @@ function SyncStatusLine({ health }: { health: HealthStatus | undefined }) {
   );
 }
 
-export function MonthPicker({ month, onChange, loading, onPrefetch }: MonthPickerProps) {
+export function MonthPicker({ month: value, onChange, loading, onPrefetch }: MonthPickerProps) {
+  // The label moves on the press itself. The page's own month lives in the URL,
+  // which updates at low priority and lands a beat later on a heavy page.
+  const [month, setMonth] = useState(value);
+  useEffect(() => setMonth(value), [value]);
+  const changeMonth = (next: string) => {
+    setMonth(next);
+    onChange(next);
+  };
   const queryClient = useQueryClient();
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [open, setOpen] = useState(false);
@@ -184,9 +193,17 @@ export function MonthPicker({ month, onChange, loading, onPrefetch }: MonthPicke
   const cancelPrefetch = () => clearTimeout(hoverTimer.current);
 
   const handleMonthSelect = (newMonth: string) => {
-    onChange(newMonth);
+    changeMonth(newMonth);
     setOpen(false);
   };
+
+  const atLastMonth = isDemoMode() && month >= DEMO_MONTH;
+  useShortcuts({
+    "[": () => changeMonth(shiftMonth(month, -1)),
+    "]": () => {
+      if (!atLastMonth) changeMonth(shiftMonth(month, 1));
+    },
+  });
 
   const handleRefresh = () => {
     queryClient.invalidateQueries();
@@ -198,7 +215,7 @@ export function MonthPicker({ month, onChange, loading, onPrefetch }: MonthPicke
         variant="ghost"
         size="icon"
         aria-label="Previous month"
-        onClick={() => onChange(shiftMonth(month, -1))}
+        onClick={() => changeMonth(shiftMonth(month, -1))}
         onPointerEnter={() => prefetch(shiftMonth(month, -1))}
         onPointerLeave={cancelPrefetch}
       >
@@ -260,8 +277,8 @@ export function MonthPicker({ month, onChange, loading, onPrefetch }: MonthPicke
         variant="ghost"
         size="icon"
         aria-label="Next month"
-        disabled={isDemoMode() && month >= DEMO_MONTH}
-        onClick={() => onChange(shiftMonth(month, 1))}
+        disabled={atLastMonth}
+        onClick={() => changeMonth(shiftMonth(month, 1))}
         onPointerEnter={() => prefetch(shiftMonth(month, 1))}
         onPointerLeave={cancelPrefetch}
       >

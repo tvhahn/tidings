@@ -242,7 +242,9 @@ function JournalTransactionRowImpl({ transaction: txn, anchorsDemoTour }: Props)
 
   return (
     <div
-      className={cn("group py-3 px-1", txn.ignored && "opacity-50")}
+      data-row
+      tabIndex={-1}
+      className={cn("group row-focus py-3 px-1", txn.ignored && "opacity-50")}
       onMouseEnter={isDesktop ? reveal : undefined}
       onFocusCapture={isDesktop ? reveal : undefined}
     >

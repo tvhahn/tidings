@@ -3,18 +3,22 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { DemoBanner } from "@/components/DemoBanner";
 import { Omnibar, openOmnibar } from "@/components/Omnibar";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { SidebarPanel } from "@/components/SidebarPanel";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Wordmark } from "@/components/Wordmark";
 import { type NavTab } from "@/config/navTabs";
+import { PAGE_KEYS } from "@/config/shortcuts";
 import { useAttentionQueue } from "@/hooks/useAttentionQueue";
 import { useDemoMode } from "@/hooks/useDemoMode";
 import { useFreshnessProbe } from "@/hooks/useFreshnessProbe";
 import { useMonthParam } from "@/hooks/useMonthParam";
 import { useNavItems } from "@/hooks/useNavItems";
 import { useOverrideSuggestions } from "@/hooks/useOverrideSuggestions";
+import { useShortcuts } from "@/hooks/useShortcuts";
 import { useWarmPages } from "@/hooks/useWarmPages";
+import { moveRowFocus, pressInRow } from "@/lib/rowFocus";
 
 interface LayoutProps {
   children: ReactNode;
@@ -57,6 +61,28 @@ export function Layout({ children }: LayoutProps) {
   const isActive = (href: string) =>
     href === "/" ? location.pathname === "/" : location.pathname.startsWith(href);
 
+  const openPage = (item: NavTab) => {
+    if (!item.active) return;
+    if (item.href === "/" && isActive(item.href)) navigate("/?reset");
+    else navigate(item.href);
+  };
+
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useShortcuts({
+    ...Object.fromEntries(
+      navItems.flatMap((item) => {
+        const key = PAGE_KEYS[item.href];
+        return key ? [[`g ${key}`, () => openPage(item)]] : [];
+      })
+    ),
+    "/": openOmnibar,
+    "?": () => setShortcutsOpen(true),
+    j: () => moveRowFocus(1),
+    k: () => moveRowFocus(-1),
+    c: () => pressInRow("[aria-label='Edit category']"),
+    x: () => pressInRow("input[type=checkbox]"),
+  });
+
   const renderSidebarItem = (item: NavTab) => {
     const active = item.active && isActive(item.href);
     return (
@@ -65,14 +91,7 @@ export function Layout({ children }: LayoutProps) {
         disabled={!item.active}
         {...warmOnIntent(item.href)}
         data-tour={item.label === "Insights" ? "insights-nav" : undefined}
-        onClick={() => {
-          if (!item.active) return;
-          if (active && item.href === "/") {
-            navigate("/?reset");
-          } else {
-            navigate(item.href);
-          }
-        }}
+        onClick={() => openPage(item)}
         className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
           active
             ? "bg-accent text-accent-foreground font-medium"
@@ -201,14 +220,7 @@ export function Layout({ children }: LayoutProps) {
                 key={item.label}
                 disabled={!item.active}
                 {...warmOnIntent(item.href)}
-                onClick={() => {
-                  if (!item.active) return;
-                  if (active && item.href === "/") {
-                    navigate("/?reset");
-                  } else {
-                    navigate(item.href);
-                  }
-                }}
+                onClick={() => openPage(item)}
                 aria-label={item.label}
                 className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 ${
                   active ? "text-foreground" : "text-muted-foreground"
@@ -277,6 +289,7 @@ export function Layout({ children }: LayoutProps) {
         </Sheet>
       </div>
       <Omnibar />
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </div>
   );
 }
