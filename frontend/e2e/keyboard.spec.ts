@@ -13,6 +13,11 @@ test("pages, months and rows are reachable without a mouse", async ({ page }) =>
   await page.keyboard.press("t");
   await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
 
+  await page.goBack();
+  await expect(page.locator("aside nav button.font-medium")).toHaveText(/Journal/);
+  await page.goForward();
+  await expect(page.locator("aside nav button.font-medium")).toHaveText(/Transactions/);
+
   // A month picked here is still the month on the next page.
   await page.keyboard.press("[");
   await expect(page).toHaveURL(/month=2026-02/);

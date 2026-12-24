@@ -1,5 +1,5 @@
 import { MoreHorizontal, Search } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { DemoBanner } from "@/components/DemoBanner";
 import { Omnibar, openOmnibar } from "@/components/Omnibar";
@@ -59,11 +59,17 @@ export function Layout({ children }: LayoutProps) {
     [overflowMainItems, workspaceNavItems]
   );
 
+  // The nav marks the page being opened on the press itself; the page follows
+  // when the router's lower-priority update lands.
+  const [opening, setOpening] = useState<string | null>(null);
+  useEffect(() => setOpening(null), [location.key]);
+  const shownPath = opening ?? location.pathname;
   const isActive = (href: string) =>
-    href === "/" ? location.pathname === "/" : location.pathname.startsWith(href);
+    href === "/" ? shownPath === "/" : shownPath.startsWith(href);
 
   const openPage = (item: NavTab) => {
     if (!item.active) return;
+    setOpening(item.href);
     if (item.href === "/" && isActive(item.href)) navigate("/?reset");
     else navigate(pageHref(item.href, location));
   };
