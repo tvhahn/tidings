@@ -33,6 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
+import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { useIgnoreTransaction } from "@/hooks/useIgnoreTransaction";
 import { useSoftDelete } from "@/hooks/useSoftDelete";
 import { useUpdateCategory } from "@/hooks/useUpdateCategory";
@@ -70,6 +71,9 @@ interface TransactionTableProps {
    *  virtualization adds a scroll container and is pure overhead at <300 rows. */
   virtualize?: boolean | undefined;
 }
+
+/** More rows than fit on a tall screen; the rest follow a moment later. */
+const FIRST_PASS_ROWS = 25;
 
 /** True once a row has been hovered/focused — gates mounting its action cluster. */
 const RowRevealContext = createContext(false);
@@ -476,6 +480,7 @@ function TransactionTableImpl({
   });
 
   const rows = table.getRowModel().rows;
+  const showAllRows = useAfterFirstPaint();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -495,7 +500,9 @@ function TransactionTableImpl({
       );
     }
     if (!virtualize) {
-      return rows.map((row) => <TxnRow key={row.id} row={row} />);
+      return (showAllRows ? rows : rows.slice(0, FIRST_PASS_ROWS)).map((row) => (
+        <TxnRow key={row.id} row={row} />
+      ));
     }
 
     const virtualRows = virtualizer.getVirtualItems();

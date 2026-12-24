@@ -47,15 +47,16 @@ const PACE_BG: Record<PaceTone, string> = {
   danger: "bg-status-danger-calm",
 };
 
+const DAY_HEADER = new Intl.DateTimeFormat("en-US", {
+  weekday: "short",
+  month: "long",
+  day: "numeric",
+});
+
 function formatDayHeader(dateStr: string): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   if (y === undefined || m === undefined || d === undefined) return dateStr;
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "long",
-    day: "numeric",
-  });
+  return DAY_HEADER.format(new Date(y, m - 1, d));
 }
 
 function DayCardImpl({

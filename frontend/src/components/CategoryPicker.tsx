@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   Command,
@@ -11,7 +11,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { useCategories } from "@/hooks/useCategories";
 import { suggestFromHistory, type TransactionLike } from "@/lib/categorySuggest";
 import { queries } from "@/lib/queryConfigs";
@@ -77,22 +77,24 @@ function pushRecent(category: string): string[] {
   return recentCache;
 }
 
-export function CategoryPicker({
+interface CategoryPopoverProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  anchorRef: RefObject<HTMLButtonElement | null>;
+  value: string | null;
+  onSelect: (category: string) => void;
+  merchant?: string | null | undefined;
+}
+
+/** The list itself. Mounted the first time a picker is opened, not before. */
+function CategoryPopover({
+  open,
+  onOpenChange,
+  anchorRef,
   value,
   onSelect,
-  edited,
-  needsAttention,
-  disabled,
-  variant = "badge",
-  // "Uncategorized" is a real category name, not a dash — docs/brand/voice.md
-  // ("Uncategorized" — not "—", not "No category").
-  placeholder = "Uncategorized",
-  tourAnchor,
   merchant,
-}: CategoryPickerProps) {
-  const [open, setOpen] = useState(false);
-  // Bump on every select so all picker instances re-render off the shared cache.
-  const [, setRecentRev] = useState(0);
+}: CategoryPopoverProps) {
   const recent = readRecent();
   const { data } = useCategories();
   const categories = data?.categories ?? [];
@@ -183,9 +185,8 @@ export function CategoryPicker({
 
   const handleSelect = (category: string) => {
     pushRecent(category);
-    setRecentRev((n) => n + 1);
     onSelect(category);
-    setOpen(false);
+    onOpenChange(false);
   };
 
   const renderItem = (cat: string, key: string, prefix?: React.ReactNode) => {
@@ -200,46 +201,22 @@ export function CategoryPicker({
   };
 
   return (
-    <Popover open={disabled ? false : open} {...(disabled ? {} : { onOpenChange: setOpen })}>
-      <PopoverTrigger asChild>
-        <button
-          data-tour={tourAnchor}
-          aria-label="Edit category"
-          className={cn(
-            "flex items-center gap-1.5 text-left",
-            disabled && "opacity-50 cursor-not-allowed"
-          )}
-        >
-          {variant === "inline" ? (
-            <span
-              className={cn(
-                "inline-flex items-center gap-0.5 text-xs font-medium rounded-full px-2 py-0.5 transition-colors cursor-pointer",
-                needsAttention
-                  ? "text-status-warning bg-status-warning-muted hover:bg-status-warning/20"
-                  : "text-muted-foreground bg-muted hover:bg-muted-foreground/15 hover:text-foreground"
-              )}
-            >
-              {value || "Uncategorized"}
-              {!needsAttention && (
-                <ChevronDown className="h-2.5 w-2.5 text-muted-foreground/60" aria-hidden />
-              )}
-            </span>
-          ) : (
-            <Badge
-              variant="secondary"
-              className={cn(
-                "cursor-pointer text-xs font-normal",
-                needsAttention &&
-                  "bg-status-warning-muted text-status-warning border-status-warning/50"
-              )}
-            >
-              {value || placeholder}
-            </Badge>
-          )}
-          {edited && <span className="h-2 w-2 rounded-full bg-status-info shrink-0" />}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[240px] p-0" align="start">
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverAnchor virtualRef={anchorRef as RefObject<HTMLButtonElement>} />
+      <PopoverContent
+        className="w-[240px] p-0"
+        align="start"
+        // The trigger is a plain button, so the two jobs Radix's own trigger
+        // does are done here: focus goes back to it on close, and pressing it
+        // while open is left to its click handler (or it would close and reopen).
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          anchorRef.current?.focus();
+        }}
+        onInteractOutside={(e) => {
+          if (anchorRef.current?.contains(e.target as Node)) e.preventDefault();
+        }}
+      >
         <Command>
           <CommandInput placeholder="Search categories..." />
           <CommandList>
@@ -277,5 +254,90 @@ export function CategoryPicker({
         </Command>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * A category pill that opens the category list.
+ *
+ * Lists show one of these per transaction, so at rest it is only a button: the
+ * popover, its data and its suggestions are mounted when it is first opened.
+ */
+export function CategoryPicker({
+  value,
+  onSelect,
+  edited,
+  needsAttention,
+  disabled,
+  variant = "badge",
+  // "Uncategorized" is a real category name, not a dash — docs/brand/voice.md
+  // ("Uncategorized" — not "—", not "No category").
+  placeholder = "Uncategorized",
+  tourAnchor,
+  merchant,
+}: CategoryPickerProps) {
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-state={open ? "open" : "closed"}
+        onClick={() => {
+          if (disabled) return;
+          setMounted(true);
+          setOpen((o) => !o);
+        }}
+        data-tour={tourAnchor}
+        aria-label="Edit category"
+        className={cn(
+          "flex items-center gap-1.5 text-left",
+          disabled && "opacity-50 cursor-not-allowed"
+        )}
+      >
+        {variant === "inline" ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-0.5 text-xs font-medium rounded-full px-2 py-0.5 transition-colors cursor-pointer",
+              needsAttention
+                ? "text-status-warning bg-status-warning-muted hover:bg-status-warning/20"
+                : "text-muted-foreground bg-muted hover:bg-muted-foreground/15 hover:text-foreground"
+            )}
+          >
+            {value || "Uncategorized"}
+            {!needsAttention && (
+              <ChevronDown className="h-2.5 w-2.5 text-muted-foreground/60" aria-hidden />
+            )}
+          </span>
+        ) : (
+          <Badge
+            variant="secondary"
+            className={cn(
+              "cursor-pointer text-xs font-normal",
+              needsAttention &&
+                "bg-status-warning-muted text-status-warning border-status-warning/50"
+            )}
+          >
+            {value || placeholder}
+          </Badge>
+        )}
+        {edited && <span className="h-2 w-2 rounded-full bg-status-info shrink-0" />}
+      </button>
+      {mounted && (
+        <CategoryPopover
+          open={open && !disabled}
+          onOpenChange={setOpen}
+          anchorRef={buttonRef}
+          value={value}
+          onSelect={onSelect}
+          merchant={merchant}
+        />
+      )}
+    </>
   );
 }

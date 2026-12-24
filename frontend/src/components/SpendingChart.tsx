@@ -12,6 +12,7 @@ import {
   LabelList,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { useChartTone } from "@/hooks/useChartTone";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { formatForecastCurrency } from "@/lib/budgetCalc";
@@ -146,6 +147,7 @@ export function SpendingChart({
   projectedTotal,
 }: SpendingChartProps) {
   const navigate = useNavigate();
+  const drawChart = useAfterFirstPaint();
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const tone = useChartTone();
   const isDesktop = useMediaQuery("(min-width: 640px)");
@@ -187,6 +189,8 @@ export function SpendingChart({
           >
             No spending yet for this range
           </div>
+        ) : !drawChart ? (
+          <div style={{ height: chartHeight }} />
         ) : (
           <ResponsiveContainer width="100%" height={chartHeight}>
             {/* Top margin reserves room for the tallest bar's total label so it
@@ -220,6 +224,7 @@ export function SpendingChart({
                 tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}k`}
               />
               <Tooltip
+                isAnimationActive={false}
                 content={
                   <CustomTooltip
                     currentMonthYm={currentMonthYm}
@@ -234,6 +239,7 @@ export function SpendingChart({
                   stackId="spending"
                   fill={getGroupColor(name, groups, tone)}
                   cursor="pointer"
+                  isAnimationActive={false}
                   onClick={(_entry, index: number) => {
                     const month = data[index]?.month as string;
                     if (month) handleClick(name, month);

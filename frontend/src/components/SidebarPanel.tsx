@@ -3,7 +3,7 @@ import { PaceBar } from "@/components/PaceBar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useJournal } from "@/hooks/useJournal";
 import { useTrend } from "@/hooks/useTrend";
-import { formatCurrency, formatMonthLabelLong } from "@/lib/format";
+import { formatCurrency, formatMonthLabel, formatMonthLabelLong } from "@/lib/format";
 
 export function SidebarPanel({ month }: { month: string }) {
   const { data: journalData } = useJournal(month);
@@ -14,10 +14,7 @@ export function SidebarPanel({ month }: { month: string }) {
   const spent = journalData?.month_total ?? 0;
   const ceiling = journalData?.budget_ceiling ?? null;
   const pct = ceiling ? (spent / ceiling) * 100 : null;
-  const [yStr, mStr] = month.split("-");
-  const monthShort = new Date(Number(yStr), Number(mStr) - 1, 1).toLocaleDateString("en-US", {
-    month: "short",
-  });
+  const monthShort = formatMonthLabel(month);
 
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -85,8 +82,6 @@ export function SidebarPanel({ month }: { month: string }) {
           </div>
           <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
             {trendMonths.map((m) => {
-              const [ty, tm] = m.year_month.split("-");
-              const d = new Date(Number(ty), Number(tm) - 1, 1);
               return (
                 <button
                   type="button"
@@ -95,7 +90,7 @@ export function SidebarPanel({ month }: { month: string }) {
                   className="flex-1 text-center cursor-pointer hover:opacity-80"
                   onClick={() => navigate(`${pathname}?month=${m.year_month}`)}
                 >
-                  {d.toLocaleDateString("en-US", { month: "narrow" })}
+                  {formatMonthLabel(m.year_month).charAt(0)}
                 </button>
               );
             })}

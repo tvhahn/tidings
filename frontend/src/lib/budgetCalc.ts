@@ -4,14 +4,16 @@ import type {
   HistoricalAveragesResponse,
 } from "@/types/api";
 
+const WHOLE_DOLLARS = new Intl.NumberFormat("en-CA", {
+  style: "currency",
+  currency: "CAD",
+  maximumFractionDigits: 0,
+});
+
 /** Whole-dollar currency for forecast figures — cents would be false precision. */
 export function formatForecastCurrency(amount: number | null): string {
   if (amount == null) return "—";
-  return new Intl.NumberFormat("en-CA", {
-    style: "currency",
-    currency: "CAD",
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return WHOLE_DOLLARS.format(amount);
 }
 
 export interface CategoryFormEntry {

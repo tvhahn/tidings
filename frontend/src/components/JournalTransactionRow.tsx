@@ -58,6 +58,8 @@ function JournalTransactionRowImpl({ transaction: txn, anchorsDemoTour }: Props)
   const needsAttention = txn.category?.toLowerCase() === "miscellaneous" && !txn.category_audit;
 
   const [emailOpen, setEmailOpen] = useState(false);
+  // The dialog is mounted on first use, not once per row in the list.
+  const [emailMounted, setEmailMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   // Render one layout at a time behind a JS breakpoint instead of shipping both
   // `hidden lg:flex` + `lg:hidden` trees — halves nodes/row. (1024px ≈ the lg
@@ -127,6 +129,7 @@ function JournalTransactionRowImpl({ transaction: txn, anchorsDemoTour }: Props)
     deleteMutation.mutate({ forwardedTo: txn.forwarded_to, dateFileName: txn.date_file_name });
   const openEmail = () => {
     setMenuOpen(false);
+    setEmailMounted(true);
     setEmailOpen(true);
   };
 
@@ -358,7 +361,9 @@ function JournalTransactionRowImpl({ transaction: txn, anchorsDemoTour }: Props)
         </div>
       )}
 
-      <EmailPreviewDialog transaction={txn} open={emailOpen} onOpenChange={setEmailOpen} />
+      {emailMounted && (
+        <EmailPreviewDialog transaction={txn} open={emailOpen} onOpenChange={setEmailOpen} />
+      )}
     </div>
   );
 }

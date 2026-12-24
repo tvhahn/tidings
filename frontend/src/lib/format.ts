@@ -1,15 +1,27 @@
 import { DEMO_MONTH, DEMO_NOW_ISO, DEMO_TODAY, DEMO_YEAR } from "./demoConstants";
 
+// Building an Intl formatter costs far more than using one, and tables call these
+// once or more per row. Keep one of each; `toLocaleDateString(locale, options)`
+// builds a new one per call, so avoid it in anything a list renders.
+const CAD = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
+const WHOLE_NUMBER = new Intl.NumberFormat();
+const DATE_MEDIUM = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
+const DATE_DMY = new Intl.DateTimeFormat("en-GB", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+});
+const DATE_MONTH_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+
 export function formatCurrency(amount: number | null): string {
   if (amount == null) return "—";
   // U+2212 minus (not the ASCII hyphen Intl emits) — matches formatVariance
   // and formatPercent so negative amounts read consistently everywhere.
-  return new Intl.NumberFormat("en-CA", {
-    style: "currency",
-    currency: "CAD",
-  })
-    .format(amount)
-    .replace(/^-/, "−");
+  return CAD.format(amount).replace(/^-/, "−");
 }
 
 /** Zero renders as an em dash (empty-cell convention in the finance tables),
@@ -25,7 +37,7 @@ export function formatCurrencyZeroDash(n: number): string {
  * (not the ASCII hyphen `toLocaleString` emits). */
 export function formatCurrencyRounded(n: number | null): string {
   if (n == null) return "-";
-  return `$${Math.round(n).toLocaleString().replace(/^-/, "−")}`;
+  return `$${WHOLE_NUMBER.format(Math.round(n)).replace(/^-/, "−")}`;
 }
 
 /** Abbreviated English month names, index 0 = January. */
@@ -75,10 +87,10 @@ export function formatDate(dateStr: string | null, fmt: DateFormat = "medium"): 
     return `${yyyy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
   }
   if (fmt === "dmy") {
-    return d.toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" });
+    return DATE_DMY.format(d);
   }
   // medium (default)
-  return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  return DATE_MEDIUM.format(d);
 }
 
 // Short words stay lowercase after the first word — mechanical Title Case
@@ -160,7 +172,7 @@ export function formatRelativeTime(iso: string | null, nowMs?: number): string {
   if (hr < 24) return `${hr}h ago`;
   const day = Math.floor(hr / 24);
   if (day < 7) return `${day}d ago`;
-  return new Date(then).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return DATE_MONTH_DAY.format(then);
 }
 
 export function formatPercent(value: number): string {
@@ -179,8 +191,7 @@ export function parseYearMonth(yearMonth: string): [number, number] {
 
 export function formatMonthLabel(yearMonth: string, showYear = false): string {
   const [y, m] = parseYearMonth(yearMonth);
-  const d = new Date(y, m - 1, 1);
-  const label = d.toLocaleDateString("en-US", { month: "short" });
+  const label = MONTH_SHORT[m - 1] ?? "";
   if (showYear) {
     return `${label} '${String(y).slice(2)}`;
   }
@@ -189,8 +200,7 @@ export function formatMonthLabel(yearMonth: string, showYear = false): string {
 
 export function formatMonthLabelLong(yearMonth: string): string {
   const [y, m] = parseYearMonth(yearMonth);
-  const date = new Date(y, m - 1, 1);
-  return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return `${MONTH_LONG[m - 1] ?? ""} ${y}`;
 }
 
 export function formatVariance(amount: number): string {
