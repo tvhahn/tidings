@@ -1,8 +1,10 @@
 """FastAPI application for the finance dashboard."""
 
 import asyncio
+import contextlib
 import json
 import logging
+import mimetypes
 import os
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -17,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
@@ -81,11 +84,34 @@ class SpaStaticFiles(StaticFiles):
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         try:
-            return await super().get_response(path, scope)
+            response = await self._serve(path, scope)
         except StarletteHTTPException as exc:
-            if exc.status_code == 404 and not path.startswith("api/"):
-                return await super().get_response("index.html", scope)
-            raise
+            # A missing hashed asset is a real 404: answering with HTML would make
+            # an open tab from before an update fail on "unexpected token <".
+            if exc.status_code == 404 and not path.startswith(("api/", "assets/")):
+                path = "index.html"
+                response = await self._serve(path, scope)
+            else:
+                raise
+        # Vite puts a content hash in every name under assets/, so those can be
+        # kept forever. Everything else (above all index.html, which names them)
+        # is revalidated so an update shows on the next load.
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
+        )
+        return response
+
+    async def _serve(self, path: str, scope: Scope) -> Response:
+        """The file, or its build-time Brotli copy when the browser takes one."""
+        if "br" in Headers(scope=scope).get("accept-encoding", ""):
+            with contextlib.suppress(StarletteHTTPException):
+                response = await super().get_response(f"{path}.br", scope)
+                media_type, _ = mimetypes.guess_type(path)
+                response.headers["Content-Type"] = media_type or "application/octet-stream"
+                response.headers["Content-Encoding"] = "br"
+                response.headers.add_vary_header("Accept-Encoding")
+                return response
+        return await super().get_response(path, scope)
 
 
 def _serve_frontend() -> bool:

@@ -1,5 +1,8 @@
+import { readFile, writeFile } from "fs/promises";
 import os from "os";
 import path from "path";
+import { promisify } from "util";
+import { brotliCompress, constants } from "zlib";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -158,6 +161,53 @@ function marketingHtmlMeta(): Plugin {
   };
 }
 
+// Faces on screen the moment the app opens. Without a preload the browser only
+// learns about them after the stylesheet arrives and text is laid out.
+const FIRST_PAINT_FONTS =
+  /(?:inter-latin-(?:400|500)-normal|source-serif-4-latin-opsz-normal)-.*\.woff2$/;
+
+// Self-hosted build only: preload the first-paint fonts, and write a Brotli copy
+// next to every text asset so the server hands out bytes instead of compressing
+// the same bundle on each visit (src/api/main.py serves the copies).
+function appShellSpeed(): Plugin {
+  const brotli = promisify(brotliCompress);
+  return {
+    name: "app-shell-speed",
+    apply: "build",
+    transformIndexHtml(_html, ctx) {
+      if (ctx.path !== "/index.html") return;
+      return Object.keys(ctx.bundle ?? {})
+        .filter((file) => FIRST_PAINT_FONTS.test(file))
+        .map((file) => ({
+          tag: "link",
+          attrs: {
+            rel: "preload",
+            href: `/${file}`,
+            as: "font",
+            type: "font/woff2",
+            crossorigin: true,
+          },
+          injectTo: "head" as const,
+        }));
+    },
+    async writeBundle({ dir }, bundle) {
+      const outDir = dir ?? "dist";
+      await Promise.all(
+        Object.keys(bundle)
+          .filter((file) => /\.(?:js|css|html)$/.test(file))
+          .map(async (file) => {
+            const full = path.join(outDir, file);
+            const source = await readFile(full);
+            const packed = await brotli(source, {
+              params: { [constants.BROTLI_PARAM_SIZE_HINT]: source.length },
+            });
+            await writeFile(`${full}.br`, packed);
+          })
+      );
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => {
   const isDemo = mode === "demo";
   return {
@@ -165,7 +215,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwindcss(),
       devEntrySwap(command, mode),
-      ...(isDemo ? [demoHtmlMeta(), marketingHtmlMeta()] : []),
+      ...(isDemo ? [demoHtmlMeta(), marketingHtmlMeta()] : [appShellSpeed()]),
       {
         name: "tailscale-url",
         configureServer(server) {
@@ -216,6 +266,16 @@ export default defineConfig(({ command, mode }) => {
         input: {
           main: path.resolve(__dirname, "index.html"),
           demo: path.resolve(__dirname, "demo/index.html"),
+        },
+        output: {
+          // Libraries that change with a dependency bump, not with the app:
+          // in their own file they stay cached across Tidings updates.
+          manualChunks(id) {
+            if (
+              /node_modules\/(?:react|react-dom|scheduler|react-router|react-router-dom)\//.test(id)
+            )
+              return "react";
+          },
         },
       },
     },
