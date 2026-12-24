@@ -1,8 +1,7 @@
 import { Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { memo, useCallback } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { JournalTransactionRow } from "@/components/JournalTransactionRow";
+import { SummaryText } from "@/components/SummaryText";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -27,33 +26,6 @@ interface Props {
    *  the first transaction that row actions are editable (see JournalTransactionRow). */
   isFirstDay?: boolean | undefined;
 }
-
-// 1-3 sentence summaries shouldn't produce headers or lists, but coerce them
-// to inline text as a safety net so a stray `## header` or `- bullet` from the
-// model never blows up the card layout.
-const INLINE_MARKDOWN_COMPONENTS = {
-  h1: ({ children }: { children?: React.ReactNode }) => (
-    <span className="font-medium">{children}</span>
-  ),
-  h2: ({ children }: { children?: React.ReactNode }) => (
-    <span className="font-medium">{children}</span>
-  ),
-  h3: ({ children }: { children?: React.ReactNode }) => (
-    <span className="font-medium">{children}</span>
-  ),
-  h4: ({ children }: { children?: React.ReactNode }) => (
-    <span className="font-medium">{children}</span>
-  ),
-  h5: ({ children }: { children?: React.ReactNode }) => (
-    <span className="font-medium">{children}</span>
-  ),
-  h6: ({ children }: { children?: React.ReactNode }) => (
-    <span className="font-medium">{children}</span>
-  ),
-  ul: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
-  ol: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
-  li: ({ children }: { children?: React.ReactNode }) => <span>{children} </span>,
-};
 
 type PaceTone = "success" | "warning" | "danger";
 
@@ -182,9 +154,7 @@ function DayCardImpl({
                 regenerating && "opacity-50"
               )}
             >
-              <Markdown remarkPlugins={[remarkGfm]} components={INLINE_MARKDOWN_COMPONENTS}>
-                {titleCaseAllCapsRuns(summary as string)}
-              </Markdown>
+              <SummaryText>{titleCaseAllCapsRuns(summary as string)}</SummaryText>
             </div>
             {onRegenerateSummary && (
               <button
