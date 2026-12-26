@@ -315,7 +315,12 @@ const rules = [
       "rounded[-side]-[<n>px] literal off the radius ramp (--radius-xs 4px … --radius-full 999px). Catches the sparkline 'fingernails'.",
     scan: isCode,
     regex: /\brounded(?:-(?:t|b|l|r|tl|tr|bl|br|s|e|ss|se|es|ee))?-\[([\d.]+)px\]/g,
-    keep: ({ m, tokens }) => !tokens.radiusPx.has(Number(m[1])),
+    keep: ({ m, tokens }) => {
+      const px = Number(m[1]);
+      // Allow 1px/2px micro-radii on hairlines, markers, and bar caps.
+      if (px <= 2) return false;
+      return !tokens.radiusPx.has(px);
+    },
     escalate: ({ path, line }) =>
       /spark|chart|\bbar\b|recharts|sankey|graph|\bviz\b/i.test(basename(path)) ||
       /spark|chart|recharts|sankey|data-viz/i.test(line)
@@ -331,7 +336,7 @@ const rules = [
     scan: (p) => isCode(p) || isJson(p),
     regex:
       /\$\d{1,3}(?:,\d{3})*\.00\b|\b99\.99\b|\b\d+\.00%|\b(?:John Doe|Jane Doe|Acme|Lorem ipsum|SmartFlow|Foo Bar)\b/g,
-    keep: () => true,
+    keep: ({ line }) => !/^\s*(\/\/|\/?\*)/.test(line),
   },
   {
     id: "emoji-in-ui",
@@ -423,7 +428,9 @@ function inCopyContext({ line, m }) {
   if (/^\s*(\/\/|\/?\*|import\b|export\s+(type\s+)?[{*].*\bfrom\b)/.test(line)) return false;
   const quotes = (before.match(/["'`]/g) || []).length;
   if (quotes % 2 === 1) return true;
-  return />[^<{]*$/.test(before);
+  // Ignore `=>` arrow functions and comparison operators so `notice => notice.level` is not mistaken for JSX text.
+  const withoutArrows = before.replace(/=>/g, "  ");
+  return />[^<{]*$/.test(withoutArrows);
 }
 
 // `return "danger"` / `tone: "critical"` — a string literal that is EXACTLY the

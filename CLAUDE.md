@@ -38,7 +38,7 @@ Self-hosted by default: Docker Compose runs FastAPI + React with an IMAP-poller 
 
 ## Voice & Brand
 
-Before writing any user-facing copy — marketing strings, error messages, empty states, tooltips, toasts, button labels — read [`docs/brand/README.md`](docs/brand/README.md). The voice constants in [`docs/brand/voice.md`](docs/brand/voice.md) are non-negotiable (no exclamations, sentence case, no growth-copy verbs, no gamification, no alarmist framing) — self-check any copy against the 5-bullet checklist there before it lands. [`BRAND.md`](BRAND.md) at the repo root is the one-page summary; the kit at `docs/brand/` is the depth.
+Keep user-facing copy quiet, observational, and sentence-case (no exclamation marks, no hype/gamification verbs, no alarmist framing). For larger copy/marketing edits, check [`docs/brand/voice.md`](docs/brand/voice.md) and [`docs/brand/visual.md`](docs/brand/visual.md) ([`BRAND.md`](BRAND.md) is the one-page summary).
 
 ## File layout
 
@@ -72,9 +72,9 @@ Query-config, hook-wrapper, and API-client conventions are owned by [`frontend/C
 - Docker image is built from repo root: `docker build -f docker/email_parsing/Dockerfile .`
 - **Backend/parser/storage rules** — parser `parse_email()` contract, dual-backend edit discipline, amounts/timezone, DynamoDB schema — live in [`src/finance/CLAUDE.md`](src/finance/CLAUDE.md); read it before editing `src/finance/`
 - **API contract & conventions** — router/model/dependency patterns, unified error shape, bearer scopes, openapi regen — live in [`src/api/CLAUDE.md`](src/api/CLAUDE.md); read it before editing `src/api/`
-- **Before declaring a task complete:** run `make verify` (the full gate from Quick Start). Sub-targets `verify-backend` / `verify-frontend` / `verify-e2e` / `verify-openapi` for tighter loops.
-- After any change that affects the UI (frontend or API), follow the **Visual verification** procedure in [`frontend/CLAUDE.md`](frontend/CLAUDE.md) — mandatory, not optional
-- **Product screenshots are generated, never hand-taken.** `make screenshots` regenerates all of them from the static demo — docs-site pages, the marketing landing, and README `<picture>` pairs. If a UI change moves any captured surface, rerun it and commit the refreshed images. `scripts/checks/check_docs_coverage.mjs` (part of `make verify`) catches missing or renamed screenshot files, but visual staleness is only caught by regenerating.
+- **Verification:** Run targeted tests/checks (`verify-backend` / `verify-frontend` / `verify-openapi`) during iteration, and `make verify` before committing substantial or cross-cutting changes.
+- For UI changes beyond trivial copy/style tweaks, do a quick visual check in the browser when a dev server is running (see [`frontend/CLAUDE.md`](frontend/CLAUDE.md)).
+- **Product screenshots** (`make screenshots`) are generated from the static demo — regenerate them when a UI change noticeably alters a captured docs/marketing surface.
 
 ## Committing
 

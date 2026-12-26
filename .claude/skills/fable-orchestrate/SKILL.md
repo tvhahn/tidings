@@ -30,9 +30,10 @@ message is the mission.
 ## Division of labor
 
 **You own (never delegate):** mission decomposition; every design and product
-decision; brief-writing; verification and gates; reading the diff; visual
-verification; synthesis and final answers to the user; commits (via `/commit`);
-`docs/specs/INDEX.md` and other canon-doc updates.
+decision; brief-writing; verification and gates; reading the diff; eyeballing
+rendered output (a UI, an image, a report); synthesis and final answers to the
+user; commits (via `/commit`); `docs/specs/INDEX.md`, `CLAUDE.md`, and other
+canon-doc updates.
 
 **Opus subagents own:** implementation packets; test writing; research legwork
 (searching, bulk file reading, web sweeps); consumer-map reconnaissance;
@@ -68,67 +69,96 @@ broken. Include:
    exactly what to return: files changed, decisions taken, literal tails of
    command output they ran. For research: raw findings with `file:line` or URL
    citations, not conclusions — you draw conclusions.
-3. **Locked constraints** — resolve every ambiguity *before* dispatch and
-   state decisions as final ("do not re-derive"). A subagent proposing to
-   deviate gets rejected, not accommodated. If a genuine fork surfaces
-   mid-run, the subagent reports it back; you decide.
+3. **Key decisions & constraints** — settle architectural ambiguities before
+   dispatch, while letting subagents surface genuinely better alternatives or
+   unexpected codebase constraints rather than blindly forcing a broken plan.
 4. **File ownership** (parallel coding only) — "create/modify ONLY these
-   files", disjoint across concurrent packets.
-5. **Repo rules that bite, restated inline** — don't assume they read every
-   CLAUDE.md: all Python via `uv run`; dual-backend edit discipline per
-   `src/finance/CLAUDE.md`; React Query through `queries.*` factories per
-   `frontend/CLAUDE.md`; user-facing strings follow `docs/brand/voice.md`.
+   files", disjoint across concurrent packets. Most of these repos run several
+   agents against one shared working tree; overlapping ownership has
+   contaminated a commit before.
+5. **Repo rules that bite, restated inline** — don't assume they read
+   `CLAUDE.md`. Two hold everywhere: all Python via `uv run` (never bare
+   `python`/`pip`), and `.env` is read-only and never committed. The Tidings
+   rules a subagent actually trips on, restated in every brief:
+   - Dual-backend edit discipline (DynamoDB + SQLite change together) per
+     `src/finance/CLAUDE.md`.
+   - React Query goes through the `queries.*` factories per
+     `frontend/CLAUDE.md` (ESLint enforces it).
+   - User-facing strings follow `docs/brand/voice.md` (no exclamations,
+     sentence case).
+   - `data/` is real financial data — never read into a brief, copied, or
+     committed.
+   - `openapi.json` and `frontend/src/types/api.generated.ts` are generated
+     (`make openapi` / `pnpm codegen`) — never hand-edited.
 6. **Traps** — the plausible-but-wrong implementation you can foresee, named
    and forbidden.
 7. **Standing prohibitions** — no commits; never weaken or delete an existing
    test to get green; don't touch files outside ownership; report failures
-   honestly rather than papering over them.
-8. **Self-check** — the exact commands to run before returning (targeted
-   pytest, `ruff check`, `pyright` on touched files) with literal output
-   included in the report.
+   honestly rather than papering over them. In a shared tree, also: never run
+   `git stash` / `git checkout` / `git restore` / `git clean` (they clobber
+   other packets' in-flight work), and never repo-wide formatting — format
+   only the files you own (a repo-wide lint *check* is fine; it is read-only,
+   but expect hits in other packets' in-flight files and report only your own).
+8. **Self-check** — the exact commands to run before returning (the targeted
+   tests and the repo's lint check; for Python, `uv run pytest <path>` and
+   `uv run ruff check .`) with literal output included in the report.
 
-## Verification — subagent claims are never trusted
+## Verification
 
-Only command output *you* ran counts as evidence.
+Spot-check rather than redundantly duplicating every passing subagent check:
 
-- After every coding packet: run its tests plus `uv run ruff check src/ tests/`
-  and `uv run pyright` on touched files; read `git diff` and check it against
-  the brief and constraints.
-- **Feedback loop:** on failure, `SendMessage` the *literal failing output* to
-  the **same** agent (never re-spawn — it has the context); max **2 rounds per
-  packet**, then fix small residuals yourself or re-scope the packet.
-- UI-affecting changes: visual verification via Chrome DevTools MCP is yours
-  (snapshot, console clean, exercise the interaction) — per the CLAUDE.md
-  Frontend Visual Verification section.
-- For research: adversarially spot-check load-bearing claims before they enter
-  your synthesis — open the cited file/URL yourself, or dispatch one skeptic
-  agent per critical claim.
-- Before declaring a coding mission complete: `make verify` green, run by you.
+- Read `git diff` against the brief and run the integrated check suite once
+  after packets land (don't re-run passing targeted checks a subagent already
+  verified with literal output unless files overlapped or failed).
+- **Feedback loop:** on failure, `SendMessage` the failing output to the
+  **same** agent (max **2 rounds per packet**), then fix small residuals
+  yourself.
+- **Visual/output changes:** inspect rendered UI or generated artifacts when
+  the change meaningfully affects layout or visuals.
+- For research: spot-check load-bearing claims before finalizing synthesis.
+- Before finishing a substantial mission: run the driving spec's Verification
+  steps and relevant `make verify` gates.
 
 ## Isolation and commits
 
-- **Coding missions beyond trivial edits: worktree first.** `EnterWorktree`,
-  then hydrate (`uv sync`; `cd frontend && pnpm install --frozen-lockfile`),
-  never copy `data/` or `.env`, dev servers on offset ports
-  (`docs/guides/dev-surfaces.md`). This repo runs multiple agents against one
-  shared index — a staged-file race has contaminated a commit here before.
-  Research and planning are read-only: no worktree needed.
+- **Shared tree by default, no branches.** Commit directly to the current
+  branch, `main` included — rollback is reverting commits, not branching.
+  Never create a branch automatically; only when explicitly asked, or when the
+  driving plan rules a worktree build (then the branch is left unmerged with a
+  merge line in its ledger, for the owner's review).
+- Because several agents may share one working tree, **staging discipline is
+  the isolation mechanism**: stage only the paths a packet touched, by name.
+  Never `git add -A` / `.` / `-u`.
+- **Selective worktree isolation** (`isolation: "worktree"` on the Agent
+  call) is available for packets that are pure code + tests. Caveat before
+  reaching for it: a fresh worktree has none of the gitignored runtime — no
+  `.venv`, no fetched assets, no `.env`, no `node_modules` — so a packet that
+  renders, calls an API, or runs a dev server will silently break there. The
+  brief must hydrate it (the repo's sync and asset-fetch steps, an `.env`
+  copy) or the packet stays in the shared tree. You also inherit a merge-back
+  step. Default remains the shared tree with disjoint file ownership.
 - **Commits are yours alone**, one per coherent phase, via `/commit`.
-  Subagents never commit. Leave worktree branches unmerged for review.
+  Subagents never commit.
 
 ## Mission shapes
 
-- **Coding:** decompose into phases/packets with gates → worktree → dispatch →
-  verify each → commit per phase → `make verify` + visual verification. If an
-  execution-grade plan already exists in `docs/specs/`, its README decisions
-  and plan phases govern; follow its `ORCHESTRATE.md` if present.
+- **Coding:** decompose into phases/packets with gates → dispatch → verify
+  each → commit per phase → full spec Verification section at the end. If an
+  execution-grade plan or `HANDOFF-*.md` already exists in `docs/specs/`, it
+  and the spec `README.md` govern; do not re-litigate what they settle. Follow
+  its `ORCHESTRATE.md` if present.
 - **Research:** fan out readers with *different lenses* (by-subsystem,
   by-convention, by-history, web) → collect cited raw findings → verify the
   load-bearing ones → you write the synthesis. Report what was *not* covered.
+  Findings land in a dated `docs/specs/YYYY-MM-DD-<slug>/` folder, with the
+  intermediate results kept, not just the final artefact.
 - **Planning:** subagents do reconnaissance (anchor gathering, consumer maps,
   prior-art sweeps); you make every decision and write the plan yourself —
-  locked decisions are never delegated. For a full house-format spec, hand off
-  to `/fable-plan` with the reconnaissance in hand.
+  locked decisions are never delegated. Plan and execute are separate phases
+  with a human review gate between them; do not start building. Owner
+  decisions are taken through `AskUserQuestion`, with a recommended option
+  first, and every ruling is recorded in the plan so the build session asks
+  nothing.
 
 ## Reporting
 

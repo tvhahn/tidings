@@ -48,11 +48,6 @@ of committing.
 <emoji> <type>(<scope>): <Subject>
 
 - <body bullets: what changed and why it's the right change>
-
-Changed files:
-New: <new files, if any>
-Modified: <modified files>
-Deleted: <deleted files, if any>
 ```
 
 Emoji↔type pairs (pick exactly one):
@@ -60,7 +55,7 @@ Emoji↔type pairs (pick exactly one):
 
 House deviations from stock conventional commits: subject is Capitalized,
 imperative, ≤72 chars, no trailing period. Body bullets carry the why, not a
-file list. Keep the manifest paths repo-relative and match what you staged.
+file list (`git show --stat` already lists files).
 
 ### 5. Commit
 

@@ -49,8 +49,7 @@ The tokens live in `frontend/src/index.css`: light values in `:root`, dark value
 - **Desktop sidebar**: `hidden md:flex w-[240px]` with nav items — active: `bg-accent text-accent-foreground font-medium`
 - **Mobile bottom tab**: `fixed bottom-0` icon-only nav, `md:hidden`
 - **Content wrapper**: `mx-auto max-w-6xl p-4 pb-20 md:p-6`
-- **Collapsible sections**: Radix Collapsible with custom expand/collapse animations (200ms/150ms)
-- **Month transitions**: `month-fade-in` keyframe (150ms ease-out, translateY)
+- **Motion:** Lists and charts appear immediately (no fade-in). Overlays enter in ≤150ms and close immediately; press feedback uses `--pressed` (no scale-down).
 
 ### Key Files
 

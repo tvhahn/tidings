@@ -87,23 +87,7 @@ match, so every such hook also routes its change through `src/lib/optimisticTran
 
 ## Visual verification
 
-Assume the frontend and backend dev servers are already running (do not start
-them). After ANY frontend or API changes that affect the UI, you MUST verify
-visually. Chrome DevTools MCP is the Claude Code path (steps below); any agent
-without it satisfies this rule with an ordinary browser — open the page, check
-the devtools console, exercise the interaction:
-
-1. Open the affected page in Chrome DevTools (`take_snapshot` or `take_screenshot`)
-2. Check `list_console_messages` for errors/warnings — zero tolerance for React errors
-3. Test the specific interaction (click buttons, navigate, change month, etc.)
-   and confirm expected behavior
-4. If the change involves navigation/persistence, navigate away and back to
-   confirm state survives
-
-Do NOT skip this step or consider the task complete without visual
-verification. This is the "am I building the right thing?" check —
-complementary to `make verify` ("did I break anything?"). The fast feedback
-loop is `make verify-frontend`; the full gate is `make verify`.
+Assume dev servers are already running (do not start them). For meaningful UI or layout changes, verify visually in the browser (Chrome DevTools MCP or an ordinary browser): check the affected page, confirm no console errors, and exercise the changed interaction. Skip full browser sweeps for trivial copy edits or pure logic changes covered by unit tests. Fast check loop: `make verify-frontend`.
 
 ## Type strictness
 
