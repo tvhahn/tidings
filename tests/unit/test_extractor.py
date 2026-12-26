@@ -238,6 +238,65 @@ class TestExtractTransactionValidation:
 
 
 # ---------------------------------------------------------------------------
+# extract_transaction — credit/refund guard (issue #97)
+# ---------------------------------------------------------------------------
+
+
+class TestExtractTransactionCreditGuard:
+    def test_purchase_label_on_credit_body_corrected_to_refund(self) -> None:
+        """The fallback used to label every credit alert "purchase". A body
+        that says a credit was received must never come back as a purchase."""
+        client = MagicMock()
+        client.chat.return_value = _make_completion(
+            "extract_transaction",
+            {"amount": "45.67", "company": "[MERCHANT]", "transaction_type": "purchase"},
+        )
+        body = "Dear Carlos, You've recently received a credit to your CIBC card for $45.67 from [MERCHANT]."
+        result, stage = extract_transaction(client, _email(body, institution="CIBC"))
+        assert stage is None
+        assert result is not None
+        assert result["transaction_type"] == "refund"
+
+    def test_refund_label_returned_by_model_passes_through(self) -> None:
+        client = MagicMock()
+        client.chat.return_value = _make_completion(
+            "extract_transaction",
+            {"amount": "63.20", "company": "[MERCHANT]", "transaction_type": "refund"},
+        )
+        body = "A credit of $63.20 from [MERCHANT] was made on your MBNA Mastercard."
+        result, stage = extract_transaction(client, _email(body, institution="MBNA"))
+        assert stage is None
+        assert result is not None
+        assert result["transaction_type"] == "refund"
+
+    def test_purchase_body_is_not_retyped(self) -> None:
+        """The guard keys on credit/refund wording, not on the word "credit"
+        alone — an ordinary credit-card purchase stays a purchase."""
+        client = MagicMock()
+        client.chat.return_value = _make_completion(
+            "extract_transaction",
+            {"amount": "42.50", "company": "TEST MERCHANT", "transaction_type": "purchase"},
+        )
+        body = "Your purchase of $42.50 at TEST MERCHANT was approved on your credit card."
+        result, stage = extract_transaction(client, _email(body, institution="RBC"))
+        assert stage is None
+        assert result is not None
+        assert result["transaction_type"] == "purchase"
+
+    def test_refund_wording_corrected_to_refund(self) -> None:
+        client = MagicMock()
+        client.chat.return_value = _make_completion(
+            "extract_transaction",
+            {"amount": "29.99", "company": "[MERCHANT]", "transaction_type": "purchase"},
+        )
+        body = "A refund of $29.99 from [MERCHANT] was posted to your account."
+        result, stage = extract_transaction(client, _email(body, institution="RBC"))
+        assert stage is None
+        assert result is not None
+        assert result["transaction_type"] == "refund"
+
+
+# ---------------------------------------------------------------------------
 # validate_extraction — pure-helper unit coverage
 # ---------------------------------------------------------------------------
 

@@ -686,6 +686,42 @@ class TestDirectionFilter:
         assert len(result.matched) == 1
         assert len(result.suspected_duplicates) == 0
 
+    def test_deposit_matches_refund_at_tier1(self, mock_overrides: MagicMock) -> None:
+        """Issue #97: a statement deposit (inflow) matches a DB refund — a
+        credit-card refund reconciles instead of surfacing as new."""
+        db_item = _make_db_item("2026-01-15", 45.67, "STORE", "refund")
+        summary = _summary_with(db_item)
+
+        txns = [_make_stmt_txn("2026-01-15", 45.67, "deposit")]
+        result = reconcile(
+            txns,
+            ["Store Refund"],
+            ["Store Refund"],
+            {"period_start": "2026-01-01", "period_end": "2026-01-31"},
+            summary,
+        )
+
+        assert len(result.matched) == 1
+        assert len(result.suspected_duplicates) == 0
+
+    def test_withdrawal_not_suspected_duplicate_of_refund(self, mock_overrides: MagicMock) -> None:
+        """A refund is an inflow, so a statement withdrawal is the opposite
+        direction from a DB refund → new, not a suspected duplicate."""
+        db_item = _make_db_item("2026-01-15", 45.67, "STORE", "refund")
+        summary = _summary_with(db_item)
+
+        txns = [_make_stmt_txn("2026-01-15", 45.67, "withdrawal")]
+        result = reconcile(
+            txns,
+            ["Store"],
+            ["Store"],
+            {"period_start": "2026-01-01", "period_end": "2026-01-31"},
+            summary,
+        )
+
+        assert len(result.suspected_duplicates) == 0
+        assert len(result.new) == 1
+
     def test_withdrawal_not_suspected_duplicate_of_deposit(self, mock_overrides: MagicMock) -> None:
         """Withdrawal vs deposit are opposite directions → new."""
         db_item = _make_db_item("2026-01-15", 100.0, "PAYROLL", "deposit")

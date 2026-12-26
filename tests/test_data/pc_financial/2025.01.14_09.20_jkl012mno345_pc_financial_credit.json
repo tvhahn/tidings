@@ -1,0 +1,8 @@
+{
+    "institution": "PC Financial",
+    "name": "[CARDHOLDER_NAME]",
+    "amount": 18.75,
+    "company": "[MERCHANT]",
+    "transaction_type": "refund",
+    "email_filepath": "tests/test_data/pc_financial/2025.01.14_09.20_jkl012mno345_pc_financial_credit.txt"
+}

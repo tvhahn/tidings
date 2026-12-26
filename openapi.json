@@ -5238,13 +5238,14 @@
           },
           "transaction_type": {
             "default": "purchase",
-            "description": "purchase, withdrawal, preauth, e-transfer, or deposit",
+            "description": "purchase, withdrawal, preauth, e-transfer, deposit, or refund (money back from a merchant; subtracts from spending)",
             "enum": [
               "purchase",
               "withdrawal",
               "preauth",
               "e-transfer",
-              "deposit"
+              "deposit",
+              "refund"
             ],
             "title": "Transaction Type",
             "type": "string"
@@ -5344,13 +5345,14 @@
           },
           "transaction_type": {
             "default": "purchase",
-            "description": "purchase, withdrawal, preauth, e-transfer, or deposit",
+            "description": "purchase, withdrawal, preauth, e-transfer, deposit, or refund (money back from a merchant; subtracts from spending)",
             "enum": [
               "purchase",
               "withdrawal",
               "preauth",
               "e-transfer",
-              "deposit"
+              "deposit",
+              "refund"
             ],
             "title": "Transaction Type",
             "type": "string"
@@ -9523,7 +9525,8 @@
                   "withdrawal",
                   "preauth",
                   "e-transfer",
-                  "deposit"
+                  "deposit",
+                  "refund"
                 ],
                 "type": "string"
               },

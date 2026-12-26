@@ -166,6 +166,27 @@ class TestAggregate:
         result = _make_summary().aggregate(items)
         assert result["total_spending"] == Decimal("200.00")
 
+    def test_refund_offsets_spending(self):
+        items = [
+            _make_item(amount="100.00", txn_type="purchase"),
+            _make_item(amount="100.00", txn_type="refund"),
+        ]
+        result = _make_summary().aggregate(items)
+        assert result["total_spending"] == Decimal(0)
+        assert result["refund_total"] == Decimal("100.00")
+        assert result["refund_count"] == 1
+        assert result["spending_count"] == 1
+        assert result["by_category"]["groceries"]["amount"] == Decimal(0)
+
+    def test_partial_refund_reduces_spending(self):
+        items = [
+            _make_item(amount="100.00", txn_type="purchase"),
+            _make_item(amount="25.00", txn_type="refund"),
+        ]
+        result = _make_summary().aggregate(items)
+        assert result["total_spending"] == Decimal("75.00")
+        assert result["refund_total"] == Decimal("25.00")
+
     def test_none_amount_skipped(self):
         item = _make_item()
         item["Amount"] = None

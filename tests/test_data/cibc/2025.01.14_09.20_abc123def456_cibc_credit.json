@@ -1,0 +1,8 @@
+{
+    "institution": "CIBC",
+    "name": "Carlos",
+    "amount": 45.67,
+    "company": "[MERCHANT]",
+    "transaction_type": "refund",
+    "email_filepath": "tests/test_data/cibc/2025.01.14_09.20_abc123def456_cibc_credit.txt"
+}

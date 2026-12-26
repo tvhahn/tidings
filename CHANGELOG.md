@@ -75,6 +75,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Refund and merchant-credit alerts are no longer recorded as purchases. On
+  CIBC, MBNA, RBC, and PC Financial, a "you received a credit" alert now
+  parses deterministically as a `refund`, which subtracts from month totals
+  instead of adding to spending, so a purchase followed by its refund nets to
+  zero. The AI extraction fallback no longer labels credit or refund wording
+  as a purchase either, and a statement deposit now reconciles against a
+  refund instead of surfacing as new. Rows already stored wrong can be
+  re-typed to `refund` through the transaction field editor, or a quarantined
+  credit alert can be retried to land as a refund.
 - A bank alert that arrives twice no longer counts twice. Banks sometimes
   re-send the same alert minutes or hours later, and one email could also be
   stored twice when two copies were processed at the same moment. The repeat is

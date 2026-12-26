@@ -56,6 +56,8 @@ def test_parse_email(
         result = parser.parse_purchase(email_body)
     elif expected_transaction_type == "preauth":
         result = parser.parse_preauth_payment(email_body)
+    elif expected_transaction_type == "refund":
+        result = parser.parse_credit(email_body)
     else:
         result = {}
 
