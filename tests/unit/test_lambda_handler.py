@@ -5,11 +5,13 @@ rather than at the AWS SDK level, to verify the handler's orchestration logic.
 """
 
 import importlib
+import json
 import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, ClassVar
 from unittest.mock import MagicMock, create_autospec, patch
 
 import pytest
@@ -673,3 +675,88 @@ class TestParseFailurePartition:
     def test_falls_back_to_default_without_the_env(self) -> None:
         with _module_with_user_id(None) as module:
             assert module.parse_failure_store.USER_PK == "USER#default"
+
+
+class TestUnusualAiAnswers:
+    """A bank email whose AI answer has an unexpected form must be stored or kept for review.
+
+    Everything from the raw email to the review store is the real code. Only the AI, the
+    bucket and the two stores are stand-ins.
+    """
+
+    _EMAIL = (
+        b"From: alerts@tarnwick.example\r\n"
+        b"To: demo@example.com\r\n"
+        b"Subject: Card activity\r\n"
+        b"Date: Tue, 10 Mar 2026 09:15:00 -0700\r\n"
+        b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
+        b"You used your card for $42.42 at QUORRA HARDWARE.\r\n"
+    )
+    _FIELDS: ClassVar[dict[str, Any]] = {
+        "amount": "42.42",
+        "company": "QUORRA HARDWARE",
+        "transaction_type": "purchase",
+    }
+
+    @staticmethod
+    def _run(monkeypatch: pytest.MonkeyPatch, answer: Any) -> MagicMock:
+        """Handle one email while the AI gives ``answer`` for its fields. Returns the transactions store."""
+        from src.finance import app_config
+
+        answers = {"detect_if_transaction_alert": {"true_or_false": "True"}, "extract_transaction": answer}
+
+        def chat(history: Any, tools: Any, tool_choice: Any) -> Any:
+            name = tool_choice["function"]["name"]
+            function = SimpleNamespace(
+                name=name, arguments=json.dumps(answers.get(name, {"category": "Miscellaneous"}))
+            )
+            message = SimpleNamespace(tool_calls=[SimpleNamespace(function=function)])
+            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+        config = {**app_config.get_config(), "ai_extraction_enabled": True, "ai_categorization_enabled": True}
+        monkeypatch.setattr(app_config, "_cache", config)
+        monkeypatch.setenv("OPENAI_API_KEY", "test-key")  # the handler sets it; this takes it away again
+        module = "docker.email_parsing.lambda_function"
+        with (
+            patch(f"{module}.get_openai_api_key", return_value="test-key"),
+            patch(f"{module}.get_s3_file", return_value=TestUnusualAiAnswers._EMAIL),
+            patch(f"{module}.OpenAIClient", return_value=MagicMock(chat=chat, model="test-model")),
+            patch(f"{module}.context_enricher"),
+            patch(f"{module}.notification_service.send"),
+            patch(f"{module}.transactions_db") as db,
+        ):
+            db.add_transaction.return_value = "2026.03.10_09.15_test.eml"
+            handler(_s3_event(), None)
+        return db
+
+    def test_an_amount_given_as_a_number_is_stored(
+        self, monkeypatch: pytest.MonkeyPatch, _mock_parse_failure_store: MagicMock
+    ) -> None:
+        db = self._run(monkeypatch, self._FIELDS | {"amount": 42.42})
+
+        [stored] = db.add_transaction.call_args.args
+        assert (stored["amount"], stored["company"]) == (42.42, "QUORRA HARDWARE")
+        [row] = _mock_parse_failure_store.record_failure.call_args.args
+        assert row["status"] == "recovered"
+
+    @pytest.mark.parametrize(
+        ("answer", "stage"),
+        [
+            pytest.param(_FIELDS | {"amount": ["42.42"]}, "ai_validation_failed", id="amount-list"),
+            pytest.param(_FIELDS | {"amount": True}, "ai_validation_failed", id="amount-boolean"),
+            pytest.param(_FIELDS | {"amount": "1e999"}, "ai_validation_failed", id="amount-infinite"),
+            pytest.param(_FIELDS | {"amount": "nan"}, "ai_validation_failed", id="amount-nan"),
+            pytest.param(_FIELDS | {"company": 7}, "ai_validation_failed", id="company-number"),
+            pytest.param(_FIELDS | {"transaction_type": {"a": 1}}, "ai_validation_failed", id="type-object"),
+            pytest.param([_FIELDS], "ai_extraction_failed", id="list-of-answers"),
+        ],
+    )
+    def test_an_answer_that_cannot_be_used_leaves_the_email_for_review(
+        self, monkeypatch: pytest.MonkeyPatch, _mock_parse_failure_store: MagicMock, answer: Any, stage: str
+    ) -> None:
+        db = self._run(monkeypatch, answer)
+
+        db.add_transaction.assert_not_called()
+        [row] = _mock_parse_failure_store.record_failure.call_args.args
+        assert row["failure_stage"] == stage
+        assert "QUORRA HARDWARE" in row["email_details"]["body"]

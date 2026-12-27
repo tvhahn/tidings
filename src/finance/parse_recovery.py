@@ -436,7 +436,12 @@ def recover_or_quarantine(
         # fall through to the quarantine write. (``use_ai`` already implies a
         # non-None client; the explicit check also narrows the type for pyright.)
         if use_ai and api_client is not None:
-            merged, extraction_stage = _attempt_extraction(email_details, institution, api_client)
+            try:
+                merged, extraction_stage = _attempt_extraction(email_details, institution, api_client)
+            except Exception:
+                # The email is relevant, so an answer we cannot read must not lose it.
+                logger.exception("AI extraction raised; leaving the email for review")
+                merged, extraction_stage = None, "ai_extraction_failed"
             if merged is not None:
                 # Recovered: record the row up-front as "recovered" with the
                 # Phase 1 stage (what would have failed), then hand the merged
