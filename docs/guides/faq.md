@@ -52,10 +52,13 @@ Five ship today:
 | Simplii | Yes | Yes (chequing) | E-transfer (Interac sender) |
 | PC Financial | Yes | No | Money Account purchase alerts |
 
-Alerts from any other bank land in **Needs review** instead of being
-dropped: AI extraction (if enabled) can read them, you can enter them
+Alerts from any other bank land in **Needs review** if they look like an
+alert: AI extraction (if enabled) can read them, you can enter them
 manually, and the [add-a-parser guide](add-a-parser.md) turns them into a
-proper parser — the most useful contribution to the project.
+proper parser — the most useful contribution to the project. Mail that reads as
+an offer, a newsletter or a receipt is skipped; it stays in your mailbox, and
+[the same guide](add-a-parser.md#when-your-bank-isnt-supported-yet) says how
+Tidings tells them apart.
 
 ## How is Tidings different from Firefly III or Actual Budget?
 

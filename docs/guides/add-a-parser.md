@@ -13,15 +13,22 @@ don't send alert emails or for reconciling uploaded statements).
 
 ## When your bank isn't supported yet
 
-An alert from a bank Tidings doesn't recognize is not lost. If the body looks
-like a transaction alert (a `$`-amount plus at least two alert keywords), it is
-captured to the **Needs review** queue even with AI turned off. From there the
-user can enter it by hand, or — with "Rescue unreadable emails with AI" enabled
-in Settings — the app recovers it automatically by sending the body to the
-configured AI provider (institution lands as `Other`). Those captured emails
-are also the raw material for a real parser: the flow is capture → review →
-rescue-or-author, and this guide is the *author* step. Once your parser lands,
-`POST /api/v1/parse-failures/retry-all` recovers the whole backlog through it.
+An alert from a bank Tidings doesn't recognize is captured to the **Needs
+review** queue if its body looks like a transaction alert. With AI extraction
+turned off, that means an amount with a currency and at least one alert word,
+such as "purchase", "withdrawal" or "card ending". Sentences that make an offer
+or are about a subscription, an invoice or an order do not count, so a footer
+on a line or in a sentence of its own does no harm. An alert that is one
+sentence with such a word in it, for example in the merchant's name, can still
+be skipped. With AI extraction on, the AI provider decides whether it is an
+alert. Anything else is skipped: the mail stays in the mailbox and the server
+log has a line about it. From the queue the user can enter it by hand, or —
+with "Rescue unreadable emails with AI" enabled in Settings — the app recovers
+it automatically by sending the body to the configured AI provider (institution
+lands as `Other`). Those captured emails are also the raw material for a real
+parser: the flow is capture → review → rescue-or-author, and this guide is the
+*author* step. Once your parser lands, `POST /api/v1/parse-failures/retry-all`
+runs the backlog through it, up to 1,000 emails per call.
 
 ## Minimal setup
 

@@ -6,7 +6,7 @@ description: The quarantine for bank emails Tidings could not parse, and how ret
 import { Aside } from '@astrojs/starlight/components';
 import ThemedScreenshot from '../../../components/ThemedScreenshot.astro';
 
-Needs review is where bank emails go when Tidings receives them but cannot read them. The parsers could not find a merchant or an amount, so the raw email is kept intact and no transaction exists yet. Nothing is lost, but nothing is counted either until a retry succeeds.
+Needs review is where bank emails go when Tidings receives them but cannot read them. The parsers could not find a merchant or an amount, so the raw email is kept intact and no transaction exists yet. Nothing is counted until a retry succeeds. An email from a sender Tidings does not know is kept only if it looks like a transaction alert; [the parser guide](/add-a-parser/) says what that means.
 
 <ThemedScreenshot id="needs-review" alt="The Needs review page listing quarantined bank emails with retry and set-aside actions." />
 

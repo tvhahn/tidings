@@ -8,9 +8,12 @@ errors, and correct ``failure_stage`` selection.
 from __future__ import annotations
 
 import json
+import logging
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from src.finance.parse_recovery import (
     RecoveryOutcome,
@@ -358,9 +361,9 @@ class TestLooksLikeAlert:
     Captures iff: a currency amount ($/€/£/ISO, symbol either side, dot- or
     comma-decimal) AND a high-signal action/instrument word (purchase,
     withdrawal, e-transfer, card ending, débit, achat, retrait, virement, …)
-    AND no marketing/receipt marker (/month, upgrade, invoice, thank you for
-    your purchase, …). Recall is favoured (one high-signal word suffices); the
-    keyword floor + negative markers are what keep receipts and subscription
+    outside the sentences with a marketing/receipt marker (/month, upgrade, invoice,
+    thank you for your purchase, …). Recall is favoured (one high-signal word
+    suffices); the keyword floor + markers are what keep receipts and subscription
     spam out of the permanent quarantine backlog.
     """
 
@@ -409,6 +412,62 @@ class TestLooksLikeAlert:
 
     def test_store_receipt_thanks_false(self) -> None:
         assert _looks_like_alert("Your total is $120.00. Thanks for your purchase.") is False
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "Get 10% off your next purchase of $50 or more. Upgrade today. Unsubscribe",
+            "Free trial, then $9.99/mo.\nEarn points on every purchase.\nUnsubscribe",
+            "Save $20 when you spend $100.\nLimited time.\nMake a purchase today. Unsubscribe",
+        ],
+    )
+    def test_an_offer_stays_out_and_the_log_says_so(self, body: str, caplog: pytest.LogCaptureFixture) -> None:
+        with caplog.at_level(logging.INFO, logger="src.finance.parse_recovery"):
+            assert _looks_like_alert(body) is False
+        [line] = caplog.messages
+        assert line.endswith("so it is not kept for review")
+        assert "$" not in line
+
+    # --- footers under a real alert ------------------------------------------
+
+    @pytest.mark.parametrize(
+        "footer",
+        [
+            "Unsubscribe",
+            "Get our app at https://tarnwick.example/mobile and www.tarnwick.example/upgrade",
+            "See tarnwick.example/mobile for help",
+            "Your monthly statement is ready online.",
+            "Upgrade your app to the newest version.",
+            "Subscribe to our newsletter",
+            "Keep the phone number we have on file up to date.",
+            "Renew your card before it expires. Pay an invoice online.",
+        ],
+    )
+    @pytest.mark.parametrize(
+        "alert",
+        [
+            "A purchase of $42.00 was made at QUORRA HARDWARE.",
+            "Amount: $42.00\nMerchant: QUORRA HARDWARE\nType: purchase",
+            "Un achat de 42,00 $ a été fait chez QUORRA.",
+        ],
+    )
+    def test_a_footer_does_not_hide_an_alert(self, alert: str, footer: str) -> None:
+        assert _looks_like_alert(f"{alert}\n\n{footer}") is True
+
+    def test_a_footer_that_follows_without_a_space(self) -> None:
+        """HTML mails lose their paragraph breaks when they are turned into text."""
+        assert _looks_like_alert("A purchase of $42.00 was made at QUORRA.Manage your monthly alerts") is True
+
+    def test_a_marker_in_the_merchants_name_of_a_bank_sentence(self) -> None:
+        body = "$42.00 at QUORRA MONTHLY was debited from your account."
+        assert _looks_like_alert(body) is True
+
+    def test_an_alert_with_a_footer_reaches_needs_review(self) -> None:
+        store = _RecordingStore()
+        body = "A purchase of $42.00 was made at QUORRA HARDWARE.\n\nhttps://tarnwick.example/mobile\nUnsubscribe"
+        outcome = recover_or_quarantine(_email(from_email="alerts@tarnwick.example", body=body), store, api_client=None)
+        assert outcome.status == "quarantined"
+        assert store.recorded[0]["failure_stage"] == "no_parser_match"
 
     # --- structural negatives ----------------------------------------------
 

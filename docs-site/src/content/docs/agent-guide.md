@@ -17,7 +17,7 @@ Tidings is a self-hosted personal finance journal built from the transaction ale
 - **Summary** — a month-scoped overview: stat cards, a Trend or Flow (Sankey) visualization, and a category table with six months of context.
 - **Insights** — the monthly briefing: computed momentum and anomaly cards, plus an opt-in AI-written narrative whose figures are checked against the underlying numbers.
 - **Merchants** — read-only merchant intelligence over the trailing six months: recurring detection, burn rate, price changes.
-- **Needs review** — quarantine for emails no parser could read; nothing is silently dropped.
+- **Needs review** — quarantine for bank emails no parser could read. From an unknown sender, only mail that looks like a transaction alert is kept there; the rest is skipped, noted in the server log, and stays in the mailbox.
 - **Statements** — PDF bank statement upload, for reconciling transactions that never arrived by email.
 
 ## The demo API
