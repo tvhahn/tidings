@@ -12,6 +12,7 @@ forced tool call, layered fallbacks, each failure logged.
 """
 
 import logging
+import math
 from typing import Any
 
 from src.finance.ai_client import AIProviderClient
@@ -54,7 +55,8 @@ def validate_extraction(amount_str: str, company: str, body: str) -> bool:
         value = float(cleaned)
     except (ValueError, TypeError):
         return False
-    if value <= 0:
+    # "nan" and "1e999" parse, but they are not amounts.
+    if not math.isfinite(value) or value <= 0:
         return False
 
     candidates: set[str] = {
@@ -166,13 +168,20 @@ def extract_transaction(
         logger.exception("Failed to parse extraction response")
         return None, _STAGE_EXTRACTION_FAILED
 
-    amount_str = args.get("amount")
+    amount_str: Any = args.get("amount")
     company = args.get("company")
     transaction_type = args.get("transaction_type")
 
     if not amount_str or not company or not transaction_type:
         logger.error("Extraction returned incomplete fields: %r", args)
         return None, _STAGE_EXTRACTION_FAILED
+
+    # The schema asks for text, but a model can answer with a JSON number.
+    if isinstance(amount_str, (int, float)) and not isinstance(amount_str, bool):
+        amount_str = str(amount_str)
+    if not isinstance(amount_str, str) or not all(isinstance(value, str) for value in (company, transaction_type)):
+        logger.error("Extraction returned a value that is not text")
+        return None, _STAGE_VALIDATION_FAILED
 
     # 4) Anti-hallucination validation against the literal body
     if not validate_extraction(amount_str, company, body):

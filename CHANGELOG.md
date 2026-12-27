@@ -117,6 +117,9 @@ This project follows [Semantic Versioning](https://semver.org/).
   `USER_MAPPINGS`), and emails the Lambda could not parse now appear in Needs
   review — they were being filed under a default user id the dashboard never
   reads.
+- A bank email that no parser can read is no longer lost when the AI answers in
+  an unexpected form, such as an amount as a number instead of text. A usable
+  amount is stored, and anything else waits under Needs review.
 - The dashboard summary now loads for a month that follows a month with no
   spending. The API returns `delta_percent: null` when there is no previous
   month to compare against, instead of a value browsers could not parse.
