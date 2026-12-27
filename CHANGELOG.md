@@ -75,6 +75,11 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- With AI extraction off, an alert from a bank Tidings does not know now
+  reaches Needs review also when a footer under it says "unsubscribe" or
+  "monthly statement", or links to an address with `/mobile`. Such an alert was
+  skipped. Offers still are; a receipt that names the card it was paid with can
+  now show up too. See [how Tidings tells them apart](docs/guides/add-a-parser.md#when-your-bank-isnt-supported-yet).
 - A bank alert that arrives twice no longer counts twice. Banks sometimes
   re-send the same alert minutes or hours later, and one email could also be
   stored twice when two copies were processed at the same moment. The repeat is

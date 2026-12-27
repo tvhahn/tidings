@@ -9,8 +9,8 @@ deterministic parsers could not turn into a transaction is either
 
 * **quarantined** — persisted to the dead-letter store with the full
   ``email_details`` dict so it can be retried later, or
-* **ignored** — dropped as today, because it is almost certainly not a
-  transaction alert (a newsletter, a security notice, …).
+* **ignored** — not kept, because it does not look like a transaction alert (a
+  newsletter, a security notice, …). The mail itself stays in the mailbox.
 
 Phase 2 inserts a constrained-LLM extraction attempt between the relevance
 gate and the quarantine write, producing the third outcome — **recovered** —
@@ -92,30 +92,48 @@ _HIGH_SIGNAL_KEYWORDS = (
     "carte",
 )
 
-# Negative markers: subscription / marketing / receipt language. Their presence
-# vetoes capture even when an amount and a high-signal word are present — this
-# is how "$9.99/month, upgrade your account" and "invoice total … thank you for
-# your purchase" stay out.
-_NEGATIVE_MARKERS = (
-    "/month",
-    "/mo",
-    "per month",
-    "monthly",
-    "/year",
-    "/yr",
-    "subscription",
-    "subscribe",
-    "unsubscribe",
-    "upgrade",
-    "free trial",
-    "renew",
-    "newsletter",
-    "invoice",
-    "your total",
-    "thank you for your purchase",
-    "thanks for your purchase",
-    "on file",
+# Words of a bank or a card. A sentence that has one of them and an amount reports a
+# transaction, also when a merchant's name or a stray word looks like a marker below.
+_BANK_WORDS = (
+    "withdrawal",
+    "withdrawn",
+    "withdrew",
+    "e-transfer",
+    "etransfer",
+    "interac",
+    "card ending",
+    "debited",
+    "credited",
+    "retrait",
+    "virement",
 )
+
+# Subscription / marketing / receipt language. Whole words, so that "/mo" is not found in
+# "/mobile". A marker takes out the sentence it stands in and nothing else: banks put
+# "manage your monthly statements" or "upgrade your app" under a real alert, too.
+_MARKER_RE = re.compile(
+    r"/\s?(?:month|mo|year|yr)\b"
+    r"|\b(?:per month|monthly|subscri(?:be|bed|ber|bers|ption|ptions)|upgrad(?:e|es|ed|ing)|free trial"
+    r"|renew(?:s|ed|al|als|ing)?|newsletters?|invoiced?|invoices|your total|thank(?:s| you) for your purchase"
+    r"|on file)\b",
+    re.IGNORECASE,
+)
+
+# Nearly every mailing ends with this, alerts included, so by itself it says nothing.
+_FOOTER_RE = re.compile(r"\bunsubscribe\b", re.IGNORECASE)
+
+# What an offer says and an alert does not. Looked for only in a mail that has a marker or
+# the footer, so a plain alert is never held against it.
+_OFFER_RE = re.compile(
+    r"% off\b|[$€£]\s?\d+ off\b|\bup to\b|\bor more\b|\bsave (?:up to|[$€£]|\d)|\bearn\b"
+    r"|\b(?:next|every|any|each|first|qualifying) (?:purchase|deposit)|\bfree shipping\b"
+    r"|\b(?:promo|coupon) code\b|\blimited time\b|\bwhen you (?:spend|buy|purchase|deposit|open)\b",
+    re.IGNORECASE,
+)
+
+_URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+# HTML mails lose their paragraph breaks, so the next sentence can follow without a space.
+_SENTENCE_END_RE = re.compile(r"[\r\n]+|(?<=[.!?])(?=\s|[A-Z])")
 
 
 def _has_currency_amount(body: str) -> bool:
@@ -127,38 +145,61 @@ def _has_currency_amount(body: str) -> bool:
     return bool(_CURRENCY_AMOUNT_RE.search(body))
 
 
+def _has_amount_and_keyword(text: str) -> bool:
+    lowered = text.lower()
+    return _has_currency_amount(text) and any(keyword in lowered for keyword in _HIGH_SIGNAL_KEYWORDS)
+
+
+def _says_something_else(sentence: str) -> bool:
+    """Whether a sentence is an offer, or is about a subscription, an invoice or an order."""
+    if _OFFER_RE.search(sentence):
+        return True
+    if not _MARKER_RE.search(sentence):
+        return False
+    lowered = sentence.lower()
+    return not (_has_currency_amount(sentence) and any(word in lowered for word in _BANK_WORDS))
+
+
 def _looks_like_alert(body: str) -> bool:
     """Deterministic screen for an unknown-bank transaction alert.
 
-    Pure and case-insensitive. Used when the AI classifier is unavailable (no
-    client, or the ``ai_extraction_enabled`` consent is off) to decide between
-    capturing an unparseable email for review and dropping it.
+    Case-insensitive. Used when the AI classifier is unavailable (no client, or the
+    ``ai_extraction_enabled`` consent is off) to decide between capturing an unparseable
+    email for review and dropping it.
 
-    Captures iff the body has **all three**:
+    Captures iff the body has **both**:
 
     1. a currency amount (``$`` ``€`` ``£`` or an ISO code, symbol before or
        after the number, dot- or comma-decimal — English *and* French / EUR /
-       GBP alerts qualify);
+       GBP alerts qualify); and
     2. at least one high-signal action/instrument word (purchase, withdrawal,
-       e-transfer, card ending, débit, achat, retrait, virement, …); and
-    3. no subscription / marketing / receipt marker (``/month``, ``upgrade``,
-       ``invoice``, ``thank you for your purchase``, …).
+       e-transfer, card ending, débit, achat, retrait, virement, …).
 
-    Trade-off: the repo's bias is capture-over-loss, so recall is favoured — a
-    single high-signal word is enough and generic receipts are only excluded via
-    the negative markers, not by demanding a keyword quorum. Requirement (2) is
-    the deliberate precision floor: a receipt carrying only generic words
-    ("payment … charged to your account") is dropped rather than quarantined
-    forever (deterministic retry can never clear it). A genuinely context-free
-    amount ("EUR 42.00" with no surrounding words) is likewise dropped; the
-    currency-format fix is exercised directly via ``_has_currency_amount``.
+    In a body with subscription, marketing or receipt language (``/month``, ``upgrade``,
+    ``invoice``, ``unsubscribe``, …) both must still be there once the sentences that
+    hold it, and those that make an offer, are left out. So a footer does not hide an
+    alert above it, while "$9.99/month, upgrade your account" and "Your invoice total is
+    $120.00. Thank you for your purchase." stay out. A mail that only this keeps out is
+    counted in the log, without its text.
+
+    Trade-off: the repo's bias is capture-over-loss, so a receipt that names the card it
+    was paid with, or an offer in unusual words, can end up in review. Requirement (2) is
+    the deliberate precision floor: a receipt carrying only generic words ("payment …
+    charged to your account") is dropped rather than quarantined forever (deterministic
+    retry can never clear it).
     """
-    if not _has_currency_amount(body):
+    if not _has_amount_and_keyword(body):
         return False
-    lowered = body.lower()
-    if any(marker in lowered for marker in _NEGATIVE_MARKERS):
-        return False
-    return any(keyword in lowered for keyword in _HIGH_SIGNAL_KEYWORDS)
+    text = _URL_RE.sub(" ", body)
+    if not (_MARKER_RE.search(text) or _FOOTER_RE.search(text)):
+        return True
+    rest = "\n".join(part for part in _SENTENCE_END_RE.split(text) if not _says_something_else(part))
+    if _has_amount_and_keyword(rest):
+        return True
+    logger.info(
+        "An email with an amount and an alert word reads as an offer or a receipt, so it is not kept for review"
+    )
+    return False
 
 
 @dataclass(frozen=True)
@@ -302,8 +343,8 @@ def recover_or_quarantine(
     3. Otherwise (no client, or a client but the extraction consent is off) we
        do not call the AI at all and fall back to the deterministic relevance
        screen (``_looks_like_alert``): capture only when the body carries a
-       currency amount, a high-signal alert word, and no marketing/receipt
-       marker, else ``ignored``. This captures an unknown bank's alerts —
+       currency amount and a high-signal alert word outside its marketing and
+       receipt sentences, else ``ignored``. This captures an unknown bank's alerts —
        English or French, ``$``/``€``/``£`` — for review without an AI call,
        while keeping newsletters, subscriptions, and receipts out.
 

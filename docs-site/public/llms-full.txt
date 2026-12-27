@@ -1143,7 +1143,7 @@ Source: https://docs.gettidings.com/using/needs-review.md
 
 > The quarantine for bank emails Tidings could not parse, and how retrying or setting them aside works.
 
-Needs review is where bank emails go when Tidings receives them but cannot read them. The parsers could not find a merchant or an amount, so the raw email is kept intact and no transaction exists yet. Nothing is lost, but nothing is counted either until a retry succeeds.
+Needs review is where bank emails go when Tidings receives them but cannot read them. The parsers could not find a merchant or an amount, so the raw email is kept intact and no transaction exists yet. Nothing is counted until a retry succeeds. An email from a sender Tidings does not know is kept only if it looks like a transaction alert; [the parser guide](/add-a-parser/) says what that means.
 
 ## Not the same as the attention queue
 
@@ -1915,10 +1915,13 @@ Five ship today:
 | Simplii | Yes | Yes (chequing) | E-transfer (Interac sender) |
 | PC Financial | Yes | No | Money Account purchase alerts |
 
-Alerts from any other bank land in **Needs review** instead of being
-dropped: AI extraction (if enabled) can read them, you can enter them
+Alerts from any other bank land in **Needs review** if they look like an
+alert: AI extraction (if enabled) can read them, you can enter them
 manually, and the [add-a-parser guide](/add-a-parser/) turns them into a
-proper parser — the most useful contribution to the project.
+proper parser — the most useful contribution to the project. Mail that reads as
+an offer, a newsletter or a receipt is skipped; it stays in your mailbox, and
+[the same guide](/add-a-parser/#when-your-bank-isnt-supported-yet) says how
+Tidings tells them apart.
 
 ## How is Tidings different from Firefly III or Actual Budget?
 
@@ -2742,15 +2745,22 @@ don't send alert emails or for reconciling uploaded statements).
 
 ## When your bank isn't supported yet
 
-An alert from a bank Tidings doesn't recognize is not lost. If the body looks
-like a transaction alert (a `$`-amount plus at least two alert keywords), it is
-captured to the **Needs review** queue even with AI turned off. From there the
-user can enter it by hand, or — with "Rescue unreadable emails with AI" enabled
-in Settings — the app recovers it automatically by sending the body to the
-configured AI provider (institution lands as `Other`). Those captured emails
-are also the raw material for a real parser: the flow is capture → review →
-rescue-or-author, and this guide is the *author* step. Once your parser lands,
-`POST /api/v1/parse-failures/retry-all` recovers the whole backlog through it.
+An alert from a bank Tidings doesn't recognize is captured to the **Needs
+review** queue if its body looks like a transaction alert. With AI extraction
+turned off, that means an amount with a currency and at least one alert word,
+such as "purchase", "withdrawal" or "card ending". Sentences that make an offer
+or are about a subscription, an invoice or an order do not count, so a footer
+on a line or in a sentence of its own does no harm. An alert that is one
+sentence with such a word in it, for example in the merchant's name, can still
+be skipped. With AI extraction on, the AI provider decides whether it is an
+alert. Anything else is skipped: the mail stays in the mailbox and the server
+log has a line about it. From the queue the user can enter it by hand, or —
+with "Rescue unreadable emails with AI" enabled in Settings — the app recovers
+it automatically by sending the body to the configured AI provider (institution
+lands as `Other`). Those captured emails are also the raw material for a real
+parser: the flow is capture → review → rescue-or-author, and this guide is the
+*author* step. Once your parser lands, `POST /api/v1/parse-failures/retry-all`
+runs the backlog through it, up to 1,000 emails per call.
 
 ## Minimal setup
 
@@ -3192,14 +3202,14 @@ Here's what happens when a transaction email arrives, file by file:
 
 8. **Notification** — If the transaction is new (not a duplicate) and the company isn't in the blocked list, the system publishes via the configured notification provider (SNS for AWS, Ntfy/Twilio/log-only for self-hosted). When enrichment context is available, the message includes budget progress (e.g., `restaurant/dining — $340/$400 (85%)`) and merchant frequency (e.g., `3rd visit this month`).
 
-**When things don't match:** If no parser matches the email body, `email_pipeline.py:parse_email_body()` returns the raw `email_details` dict without transaction fields. The email is **not** dropped: every entry point hands it to the parse-failure quarantine (below), which either recovers it via AI extraction or captures it in the dead-letter store for later retry. The same applies when `add_transaction()` rejects parsed fields (`failure_stage: "db_validation_failed"`).
+**When things don't match:** If no parser matches the email body, `email_pipeline.py:parse_email_body()` returns the raw `email_details` dict without transaction fields. Every entry point then hands it to the parse-failure quarantine (below), which recovers it via AI extraction, captures it in the dead-letter store for later retry, or, when it does not look like a transaction alert, ignores it. The same applies when `add_transaction()` rejects parsed fields (`failure_stage: "db_validation_failed"`).
 
 ### Parse-failure quarantine
 
 `src/finance/parse_recovery.py` is the shared recovery gate all three transports call (IMAP poller, Lambda handler, `upload-eml`). When parsing yields no usable transaction:
 
-1. **Relevance gate** — an email is relevant when `_detect_institution_by_sender()` matches, a parser name (`email_pipeline.PARSER_KEYS`) appears in the body, or the `email_is_transaction_alert()` classifier says so (classifier errors bias toward capture). Everything else is ignored, as before.
-2. **AI extraction fallback** — with an AI client and `ai_categorization_enabled` (the same privacy opt-out the categorizer honors), `extractor.extract_transaction()` runs one forced tool call constrained to `{amount, company, transaction_type}`. `validate_extraction()` enforces the anti-hallucination contract: the amount must appear verbatim in the body (candidate-set membership, `$`/comma tolerant) and the company must be a whitespace-collapsed case-insensitive substring. Recovered transactions are stamped with an `ExtractionAudit` provenance map (`category_audit.build_extraction_audit()`), flow through the normal categorize → `add_transaction` → notification path, and join the attention queue until a human touches them.
+1. **Relevance gate** — an email is relevant when `_detect_institution_by_sender()` matches, a parser name (`email_pipeline.PARSER_KEYS`) appears in the body, or the `email_is_transaction_alert()` classifier says so (classifier errors bias toward capture). The classifier needs an AI client and `ai_extraction_enabled`; without them a deterministic screen (`_looks_like_alert()`) keeps a mail that has a currency amount and an alert word outside its marketing, subscription and receipt sentences. Everything else is ignored: it gets a log line and no quarantine row, and stays in the mailbox (on AWS, in the bucket).
+2. **AI extraction fallback** — with an AI client and `ai_extraction_enabled` (a consent of its own, apart from categorization), `extractor.extract_transaction()` runs one forced tool call constrained to `{amount, company, transaction_type}`. `validate_extraction()` enforces the anti-hallucination contract: the amount must appear verbatim in the body (candidate-set membership, `$`/comma tolerant) and the company must be a whitespace-collapsed case-insensitive substring. Recovered transactions are stamped with an `ExtractionAudit` provenance map (`category_audit.build_extraction_audit()`), flow through the normal categorize → `add_transaction` → notification path, and join the attention queue until a human touches them.
 3. **Quarantine** — anything relevant that wasn't recovered is persisted by the dual-backend `ParseFailureStore` pair (`parse_failure_store.py` DynamoDB / `parse_failure_store_local.py` SQLite, migration 003) with the full `email_details` dict, a `failure_stage` (`no_parser_match` | `extraction_empty` | `ai_extraction_failed` | `ai_validation_failed` | `db_validation_failed`), and a deterministic `pf_` id so Lambda redeliveries upsert. `GET/DELETE /api/v1/parse-failures[/{id}]` list and dismiss rows; `POST /api/v1/parse-failures/{id}/retry` re-runs the deterministic parsers after a parser fix; `POST /api/v1/parse-failures/{id}/resolve` hand-enters a transaction for a quarantined email the parsers can't read (the "Needs review" manual-entry path). Rows ride along in the `/api/v1/data/export` backup zip.
 
 The whole gate is fail-open (`recover_or_quarantine` never raises) — a quarantine bug must never break ingestion. The first quarantine per institution per 24h sends one calm notification via `notification_service.send_raw`; `/health` exposes the 7-day quarantine count (see [Health endpoint](#health-endpoint)).
@@ -4122,7 +4132,7 @@ Tidings is a self-hosted personal finance journal built from the transaction ale
 - **Summary** — a month-scoped overview: stat cards, a Trend or Flow (Sankey) visualization, and a category table with six months of context.
 - **Insights** — the monthly briefing: computed momentum and anomaly cards, plus an opt-in AI-written narrative whose figures are checked against the underlying numbers.
 - **Merchants** — read-only merchant intelligence over the trailing six months: recurring detection, burn rate, price changes.
-- **Needs review** — quarantine for emails no parser could read; nothing is silently dropped.
+- **Needs review** — quarantine for bank emails no parser could read. From an unknown sender, only mail that looks like a transaction alert is kept there; the rest is skipped, noted in the server log, and stays in the mailbox.
 - **Statements** — PDF bank statement upload, for reconciling transactions that never arrived by email.
 
 ## The demo API
